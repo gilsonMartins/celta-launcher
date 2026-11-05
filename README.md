@@ -1,0 +1,110 @@
+# 🚗 Celta Launcher & Telemetria OBD2
+
+[![Platform](https://img.shields.io/badge/Platform-Android_7.0%2B-green.svg)](https://android.com)
+[![Language](https://img.shields.io/badge/Kotlin-Jetpack_Compose-blue.svg)](https://kotlinlang.org)
+[![Hardware](https://img.shields.io/badge/Hardware-ESP32_%2B_ELM327-orange.svg)](https://espressif.com)
+[![Voice](https://img.shields.io/badge/Voice-Vosk_Offline-purple.svg)](https://alphacephei.com/vosk/)
+
+Ecossistema completo de **Car Launcher automotivo com painel dinâmico/3D**, telemetria em tempo real via **OBD2/Linha K** e reconhecimento de voz offline, projetado especialmente para a central multimídia do **Chevrolet Celta 2010 Flex**.
+
+---
+
+## 📸 Demonstração da Interface
+
+| Painel Digital & Telemetria | Visualização 3D |
+|:---:|:---:|
+| ![Launcher Full](launcher_full.png) | ![Launcher 3D](launcher_3d.png) |
+
+| Diagnóstico de Falhas (DTC) | Computador de Bordo / Trip |
+|:---:|:---:|
+| ![Launcher DTC](launcher_dtc.png) | ![Launcher Trip](launcher_trip.png) |
+
+---
+
+## ⚡ O "Pulo do Gato" da Arquitetura
+
+Muitas centrais multimídia Android universais bloqueiam o pareamento Bluetooth convencional apenas para chamadas telefônicas e áudio (`A2DP/HFP`), impedindo a conexão direta com scanners OBD2.
+
+### Solução Desenvolvida:
+1. O **ESP32** funciona como *gateway* de hardware independente.
+2. O **ESP32** conecta-se via Bluetooth SPP ao scanner **ELM327 v1.5 (PIC18F25K80)** conectado à porta OBD2 do Celta.
+3. O **ESP32** é alimentado diretamente pela porta USB da multimídia (ligando e desligando no pós-chave).
+4. Os dados de injeção (RPM, velocidade, temperatura, TPS, bateria, DTCs) são transmitidos via **USB Serial** em alta taxa e baixa latência diretamente para o **Celta Launcher**.
+
+```
+  [ Porta OBD2 do Celta (12V) ]
+                |
+                v (Linha K - ISO 9141-2)
+  [ Scanner ELM327 PIC18F25K80 ]
+                |
+                | ~~~ Bluetooth SPP (PIN 1234) ~~~
+                v
+            [ ESP32 ]
+                |
+                | === Conexão USB Serial (CH340/CP2102) ===
+                v
+  [ Central Multimídia Android / Celta Launcher ]
+```
+
+---
+
+## 🛠️ Tecnologias e Módulos
+
+### 📱 Aplicativo Android (`celta-launcher/`)
+* **Linguagem**: Kotlin 2.x
+* **UI**: Jetpack Compose (Design System automotivo escuro de alto contraste)
+* **Comunicação Serial**: `usb-serial-for-android` (suporte a CH340, CP2102, FTDI)
+* **Reconhecimento de Voz**: Vosk Android SDK (modelo offline em português `model-pt`)
+* **Navegação & Ciclo de Vida**: Android Navigation3 + Compose Lifecycle
+
+### 🔌 Firmware Microcontrolador (`firmware/obd2_gateway/`)
+* Firmware para **ESP32** em C++/Arduino.
+* Gerenciador de conexão Bluetooth SPP com reconexão automática e pareamento com ELM327.
+* Parser e roteador serial JSON/AT para telemetria contínua.
+
+### 🌐 Estúdio & Modelagem 3D (`neoncar3d-studio/`)
+* Modelagem e renderização 3D do Celta com iluminação neon para o painel dinâmico.
+
+---
+
+## 📂 Estrutura do Repositório
+
+```text
+celta-launcher/
+├── celta-launcher/             # Código-fonte do aplicativo Android (Kotlin + Compose)
+│   ├── app/src/main/java/      # Telas, ViewModels, Drivers Serial e Voz
+│   └── app/src/main/assets/    # Modelo acústico offline Vosk (pt-BR)
+├── firmware/                   # Códigos de firmware para ESP32
+│   └── obd2_gateway/           # Gateway Bluetooth SPP <-> USB Serial
+├── neoncar3d-studio/           # Visualizador e assets 3D do veículo
+├── tools/                      # Utilitários de áudio, sintetizadores e voz
+├── extrair_apks.ps1            # Script de automação de backup da multimídia
+├── otimizar_adak.ps1           # Script de otimização de serviços da central ADAK
+├── restaurar_adak.ps1          # Script de restauração de fábrica
+├── DOCUMENTACAO_MULTIMIDIA_CELTA.md # Documentação completa do sistema ADAK
+└── PROJETO_CELTA_OBD2_LAUNCHER.md  # Especificação técnica do ecossistema
+```
+
+---
+
+## 🚀 Como Executar
+
+### 1. Compilar e Instalar o App Android
+Com o Android SDK instalado e o dispositivo conectado via depuração USB:
+```powershell
+cd celta-launcher
+.\gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.celta.launcher/.MainActivity
+```
+
+### 2. Gravar o Firmware no ESP32
+Utilize a IDE Arduino ou PlatformIO abrindo a pasta `firmware/obd2_gateway/`:
+- Selecione a placa `ESP32 Dev Module`.
+- Conecte o ESP32 via USB e faça o upload.
+- Conecte o scanner ELM327 na porta OBD2 do Celta e ligue a ignição.
+
+---
+
+## 📜 Licença
+Projeto pessoal desenvolvido para o Chevrolet Celta 2010. Todos os direitos reservados.

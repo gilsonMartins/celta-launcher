@@ -1,0 +1,34 @@
+# Android & Gradle
+.gradle/
+.kotlin/
+build/
+**/build/
+*.iml
+.idea/
+local.properties
+*.log
+hs_err_pid*.log
+*.apk
+*.aab
+captures/
+.externalNativeBuild
+.cxx
+
+# Multimídia Extraída (APKs brutos pesados ~1.5GB)
+extracted_apks/
+
+# Ferramentas Externas e Modelos Pesados
+tools/Amagine3D/
+tools/*.zip
+tools/jarvis-voice/models/*.onnx
+
+# Node & Web temporários
+node_modules/
+dist/
+.temp/
+
+# OS e Arquivos Temporários
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

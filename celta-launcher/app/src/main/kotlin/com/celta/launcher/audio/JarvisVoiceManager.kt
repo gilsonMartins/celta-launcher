@@ -1,0 +1,447 @@
+package com.celta.launcher.audio
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.android.RecognitionListener
+import org.vosk.android.SpeechService
+import org.vosk.android.StorageService
+import java.io.File
+import java.io.IOException
+
+enum class VoiceAssistantState {
+    UNINITIALIZED,
+    LOADING_MODEL,
+    LISTENING,
+    PROCESSING,
+    SPEAKING,
+    PERMISSION_REQUIRED,
+    ERROR
+}
+
+/**
+ * Gerenciador de Reconhecimento de Voz Offline para a Central Multimídia.
+ *
+ * Características essenciais de estabilidade no veículo:
+ *  1. Acionamento Estrito: Só processa ações se acionado pelo botão OU pela palavra-chave "Jarvis".
+ *     Conversas paralelas, ruído do trânsito e músicas no rádio são 100% descartados em silêncio.
+ *  2. Anti-Auto-Chamada / Supressão de Eco: Enquanto o Jarvis fala (TTS ou MediaPlayer),
+ *     a escuta é pausada e qualquer áudio capturado é descartado, evitando que a própria voz do
+ *     Jarvis dispare comandos em loop infinito.
+ */
+class JarvisVoiceManager(
+    private val context: Context,
+    val commandRouter: JarvisCommandRouter,
+    private val audioAlertManager: AudioAlertManager,
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default)
+) : RecognitionListener {
+
+    private val TAG = "JarvisVoiceManager"
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val _assistantState = MutableStateFlow(VoiceAssistantState.UNINITIALIZED)
+    val assistantState: StateFlow<VoiceAssistantState> = _assistantState.asStateFlow()
+
+    private val _lastRecognizedText = MutableStateFlow("")
+    val lastRecognizedText: StateFlow<String> = _lastRecognizedText.asStateFlow()
+
+    private val _commandHistory = MutableStateFlow<List<String>>(emptyList())
+    /** Últimos comandos efetivamente encaminhados ao roteador, limitados para diagnóstico. */
+    val commandHistory: StateFlow<List<String>> = _commandHistory.asStateFlow()
+
+    private val _showVisualFeedback = MutableStateFlow(false)
+    val showVisualFeedback: StateFlow<Boolean> = _showVisualFeedback.asStateFlow()
+
+    val lastAssistantResponse: StateFlow<String> = commandRouter.lastAssistantResponse
+
+    private var speechService: SpeechService? = null
+    private var model: Model? = null
+
+    // Controle de estado de escuta ativa vs passiva
+    @Volatile
+    private var isAwaitingCommand = false
+    private var commandWindowExpiry = 0L
+
+    // Evita executar duas vezes o mesmo resultado quando o Vosk entrega onResult
+    // e onFinalResult para a mesma fala.
+    private var lastExecutedText = ""
+    private var lastExecutedAt = 0L
+    @Volatile
+    private var stopped = false
+    private var errorRetryCount = 0
+
+    // Carimbo temporal para bloquear eco residual de alto-falantes
+    @Volatile
+    private var silenceUntilTimestamp = 0L
+
+    private val autoDismissRunnable = Runnable {
+        _showVisualFeedback.value = false
+        isAwaitingCommand = false
+        audioAlertManager.duckAudio(false)
+    }
+
+    init {
+        // Conecta o supressor de eco ao gerenciador de áudio
+        audioAlertManager.playbackListener = object : AudioPlaybackListener {
+            override fun onPlaybackStarted() {
+                silenceUntilTimestamp = Long.MAX_VALUE
+                _assistantState.value = VoiceAssistantState.SPEAKING
+                mainHandler.post {
+                    try {
+                        speechService?.setPause(true)
+                        Log.d(TAG, "SpeechService pausado - Jarvis falando.")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Falha ao pausar SpeechService: ${e.message}")
+                    }
+                }
+            }
+
+            override fun onPlaybackFinished() {
+                // Buffer de 500ms pós-fala para garantir que o microfone não capte o final da reverberação
+                silenceUntilTimestamp = System.currentTimeMillis() + 500L
+                mainHandler.post {
+                    if (!stopped) {
+                        _assistantState.value = VoiceAssistantState.LISTENING
+                    }
+                    try {
+                        speechService?.setPause(false)
+                        Log.d(TAG, "SpeechService retomado - microfone liberado.")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Falha ao retomar SpeechService: ${e.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    // Gramática expandida: suporte a controles do veículo, navegação de abas, OBD2, multimídia e silenciamento
+    private val grammarJson = """
+        [
+            "jarvis", "temperatura", "motor", "bateria", "voltagem", "tensao", "alternador",
+            "combustivel", "gasolina", "etanol", "status", "geral", "relatorio",
+            "velocidade", "km", "rpm", "rotacao",
+            "farol", "farois", "acender", "ligar", "apagar", "desligar",
+            "alerta", "pisca", "girar", "360",
+            "cluster", "painel", "garagem", "diagnostico", "sensor", "sensores",
+            "falha", "falhas", "dtc", "scanner", "escanear", "limpar",
+            "viagem", "consumo", "gasto", "zerar", "resetar", "manutencao", "revisao", "oleo",
+            "azul", "vermelho", "prata", "preto", "branco",
+            "waze", "mapa", "maps", "spotify", "musica", "tocar", "play", "pausar", "pause",
+            "parar", "para", "stop", "continuar", "retomar", "proxima", "avancar", "pular",
+            "anterior", "voltar", "silencio", "chega", "mudo", "mutar", "desmutar",
+            "hora", "horas", "relogio",
+            "volume", "aumentar", "diminuir",
+            "demonstracao", "simulacao", "usb", "modo", "[unk]"
+        ]
+    """.trimIndent().replace("\n", "").replace(" ", "")
+
+    fun start() {
+        stopped = false
+        errorRetryCount = 0
+        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            _assistantState.value = VoiceAssistantState.PERMISSION_REQUIRED
+            Log.w(TAG, "Permissão RECORD_AUDIO não concedida.")
+            return
+        }
+
+        _assistantState.value = VoiceAssistantState.LOADING_MODEL
+        initVoskModel()
+    }
+
+    private fun initVoskModel() {
+        scope.launch(Dispatchers.IO) {
+            try {
+                // 1. Tenta carregar primeiro do storage externo se os arquivos já foram copiados
+                val externalModelDir = File(context.getExternalFilesDir(null), "model")
+                val modelFile = File(externalModelDir, "final.mdl")
+                if (modelFile.exists()) {
+                    Log.i(TAG, "Carregando modelo Vosk diretamente de: ${externalModelDir.absolutePath}")
+                    val loadedModel = Model(externalModelDir.absolutePath)
+                    if (stopped) {
+                        loadedModel.close()
+                        return@launch
+                    }
+                    model = loadedModel
+                    startListening()
+                    return@launch
+                }
+
+                // 2. Tenta descompactar da pasta assets/model-pt
+                StorageService.unpack(context, "model-pt", "model",
+                    { loadedModel: Model ->
+                        Log.i(TAG, "Modelo descompactado de assets com sucesso!")
+                        if (stopped) {
+                            loadedModel.close()
+                            return@unpack
+                        }
+                        model = loadedModel
+                        startListening()
+                    },
+                    { exception: IOException ->
+                        Log.e(TAG, "Falha ao descompactar modelo Vosk de assets: ${exception.message}", exception)
+                        _assistantState.value = VoiceAssistantState.ERROR
+                    }
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Erro ao inicializar Vosk", e)
+                _assistantState.value = VoiceAssistantState.ERROR
+            }
+        }
+    }
+
+    fun startListening() {
+        if (stopped) return
+        val currentModel = model ?: run {
+            start()
+            return
+        }
+        try {
+            if (speechService == null) {
+                val recognizer = Recognizer(currentModel, 16000.0f, grammarJson)
+                speechService = SpeechService(recognizer, 16000.0f).apply {
+                    startListening(this@JarvisVoiceManager)
+                }
+            }
+            _assistantState.value = VoiceAssistantState.LISTENING
+            Log.i(TAG, "Jarvis escuta em background ativa!")
+        } catch (e: Exception) {
+            Log.e(TAG, "Falha ao iniciar SpeechService", e)
+            _assistantState.value = VoiceAssistantState.ERROR
+        }
+    }
+
+    fun stop() {
+        stopped = true
+        mainHandler.removeCallbacksAndMessages(null)
+        speechService?.stop()
+        speechService?.shutdown()
+        speechService = null
+        model?.close()
+        model = null
+        _assistantState.value = VoiceAssistantState.UNINITIALIZED
+    }
+
+    /**
+     * Acionado quando o usuário clica no botão de microfone / Jarvis na tela.
+     * Abre a janela de comando e aguarda a fala por até 8 segundos, reduzindo
+     * automaticamente o volume da música (Audio Ducking) para escuta límpida.
+     */
+    fun activateListeningForCommand(withVoicePrompt: Boolean = false) {
+        mainHandler.removeCallbacks(autoDismissRunnable)
+        isAwaitingCommand = true
+        commandWindowExpiry = System.currentTimeMillis() + 8000L
+        _lastRecognizedText.value = ""
+        _showVisualFeedback.value = true
+
+        // Reduz o volume da música no rádio/Spotify para o microfone escutar nitidamente
+        audioAlertManager.duckAudio(true)
+
+        if (_assistantState.value != VoiceAssistantState.LISTENING) {
+            startListening()
+        }
+
+        if (withVoicePrompt) {
+            audioAlertManager.speak("Pois não, senhor?")
+        }
+
+        // Agenda fechamento automático caso o usuário não fale nada
+        mainHandler.postDelayed(autoDismissRunnable, 8000L)
+    }
+
+    fun openVisualAssistant() {
+        activateListeningForCommand(withVoicePrompt = false)
+    }
+
+    fun dismissVisualFeedback() {
+        mainHandler.removeCallbacks(autoDismissRunnable)
+        _showVisualFeedback.value = false
+        isAwaitingCommand = false
+        audioAlertManager.duckAudio(false)
+    }
+
+    // --- RecognitionListener Callbacks ---
+
+    override fun onPartialResult(hypothesis: String?) {
+        // Bloqueia qualquer processamento se o Jarvis estiver falando
+        if (audioAlertManager.isSpeaking || System.currentTimeMillis() < silenceUntilTimestamp) {
+            return
+        }
+
+        hypothesis?.let {
+            val text = parseJsonText(it, "partial").lowercase().trim()
+            if (text.isNotBlank() && text != "[unk]") {
+                // Exibe no HUD se estiver aguardando comando, chamando jarvis ou falando comando conhecido
+                if (isAwaitingCommand || text.contains("jarvis") || commandRouter.isKnownCommand(text)) {
+                    _lastRecognizedText.value = text
+                    _showVisualFeedback.value = true
+                }
+            }
+        }
+    }
+
+    override fun onResult(hypothesis: String?) {
+        if (audioAlertManager.isSpeaking || System.currentTimeMillis() < silenceUntilTimestamp) {
+            return
+        }
+
+        hypothesis?.let {
+            val text = parseJsonText(it, "text")
+            if (text.isNotBlank()) {
+                handleRecognizedUtterance(text)
+            }
+        }
+    }
+
+    override fun onFinalResult(hypothesis: String?) {
+        if (audioAlertManager.isSpeaking || System.currentTimeMillis() < silenceUntilTimestamp) {
+            return
+        }
+
+        hypothesis?.let {
+            val text = parseJsonText(it, "text")
+            if (text.isNotBlank()) {
+                handleRecognizedUtterance(text)
+            }
+        }
+    }
+
+    override fun onError(exception: java.lang.Exception?) {
+        Log.e(TAG, "Erro durante reconhecimento de áudio", exception)
+        try {
+            speechService?.stop()
+            speechService?.shutdown()
+        } catch (e: Exception) {
+            Log.w(TAG, "Falha ao liberar SpeechService após erro: ${e.message}")
+        }
+        speechService = null
+        if (!stopped && errorRetryCount < 3) {
+            errorRetryCount++
+            _assistantState.value = VoiceAssistantState.PROCESSING
+            mainHandler.postDelayed({
+                if (!stopped) startListening()
+            }, 750L * errorRetryCount)
+        } else {
+            _assistantState.value = VoiceAssistantState.ERROR
+        }
+    }
+
+    override fun onTimeout() {
+        errorRetryCount = 0
+        Log.d(TAG, "Vosk timeout - reiniciando escuta contínua")
+        startListening()
+    }
+
+    /**
+     * Processa a frase reconhecida:
+     * 1. Ignora eco ou áudio emitido pelo próprio sistema enquanto o Jarvis fala.
+     * 2. Se a frase contiver a wake-word "Jarvis": abre escuta ativa ou executa o comando associado.
+     * 3. Se estiver em modo aguardando comando (após toque no botão ou chamada prévia): executa o comando.
+     * 4. Comandos sem wake word só são aceitos enquanto a janela foi aberta pelo botão
+     *    ou por uma chamada anterior à wake word.
+     * 5. Ruídos, conversas paralelas no carro ou frases não mapeadas são descartadas em silêncio.
+     */
+    private fun handleRecognizedUtterance(rawText: String) {
+        val clean = normalizeSpeech(rawText)
+        Log.i(TAG, "Frase capturada: '$clean' | AguardandoComando: $isAwaitingCommand | Falando: ${audioAlertManager.isSpeaking}")
+
+        // Se o Jarvis está falando ou no buffer de silêncio, ignora sumariamente (anti-eco)
+        if (audioAlertManager.isSpeaking || System.currentTimeMillis() < silenceUntilTimestamp) {
+            Log.d(TAG, "Ignorado: áudio originado pelo próprio sistema (anti-eco ativo).")
+            return
+        }
+
+        if (clean.isBlank() || clean == "[unk]") {
+            return
+        }
+
+        // Verifica expiração da janela de comando por tempo
+        if (isAwaitingCommand && System.currentTimeMillis() > commandWindowExpiry) {
+            isAwaitingCommand = false
+        }
+
+        // CENÁRIO 1: O usuário chamou "Jarvis" ou "Ei Jarvis"
+        if (clean.contains("jarvis")) {
+            val commandPart = clean.replace("jarvis", "").trim()
+            if (commandPart.isBlank() || commandPart.length < 2) {
+                Log.i(TAG, "Wake-word 'Jarvis' detectada. Ativando escuta interativa.")
+                activateListeningForCommand(withVoicePrompt = true)
+                return
+            } else {
+                Log.i(TAG, "Wake-word + comando combinados: '$commandPart'")
+                executeCommand(commandPart)
+                return
+            }
+        }
+
+        // CENÁRIO 2: Estava explicitamente aguardando comando (após apertar o botão ou após "Jarvis")
+        if (isAwaitingCommand) {
+            isAwaitingCommand = false
+            executeCommand(clean)
+            return
+        }
+
+        // Escuta passiva: somente a wake word ou o botão abre a janela de comando.
+        // Isso impede que uma conversa contendo "motor", "para" ou "volume" acione o carro.
+        Log.d(TAG, "Descartado em silêncio (não é comando automotivo): '$clean'")
+    }
+
+    private fun executeCommand(commandText: String) {
+        val now = System.currentTimeMillis()
+        if (commandText == lastExecutedText && now - lastExecutedAt < 1200L) {
+            Log.d(TAG, "Resultado duplicado ignorado: '$commandText'")
+            return
+        }
+        lastExecutedText = commandText
+        lastExecutedAt = now
+        _commandHistory.value = (_commandHistory.value + commandText).takeLast(20)
+        mainHandler.removeCallbacks(autoDismissRunnable)
+        _lastRecognizedText.value = commandText
+        _assistantState.value = VoiceAssistantState.PROCESSING
+        _showVisualFeedback.value = true
+
+        mainHandler.post {
+            commandRouter.processCommand(commandText)
+            _assistantState.value = VoiceAssistantState.LISTENING
+            // Mantém o feedback visual por 5 segundos após a resposta
+            mainHandler.postDelayed(autoDismissRunnable, 5000L)
+        }
+    }
+
+    private fun parseJsonText(jsonStr: String, key: String): String {
+        return try {
+            val obj = JSONObject(jsonStr)
+            obj.optString(key, "").trim()
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private fun normalizeSpeech(value: String): String = java.text.Normalizer
+        .normalize(value.lowercase(java.util.Locale.getDefault()), java.text.Normalizer.Form.NFD)
+        .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+    /**
+     * Permite testar os comandos de voz diretamente via UI / Botões de teste rápido
+     */
+    fun simulateVoiceCommand(commandText: String) {
+        Log.i(TAG, "Simulação de comando de voz: $commandText")
+        isAwaitingCommand = true
+        handleRecognizedUtterance(commandText)
+    }
+}

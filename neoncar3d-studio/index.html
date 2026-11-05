@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeonCar 3D Builder — Celta 2010 Studio</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    canvas {
+      touch-action: none;
+      user-select: none;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 229, 255, 0.3);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 select-none">
+  <div class="max-w-7xl mx-auto flex flex-col gap-4">
+    <!-- Top Header Bar -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_12px_#00e5ff]"></div>
+        <div>
+          <h1 class="text-base font-bold tracking-wide flex items-center gap-2">
+            NEONCAR 3D STUDIO
+            <span class="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold">
+              Inspirado no NeonPlan 3D
+            </span>
+          </h1>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Editor de Geometria 3D por Perfil + Vínculo Ao Vivo com Sensores OBD2 (Chevrolet Celta 2010)
+          </p>
+        </div>
+      </div>
+
+      <!-- Visual Theme Selector (Like NeonPlan 3D) -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs text-[var(--muted-foreground)] font-medium mr-1">Tema Visual:</span>
+        <button onclick="setTheme('neon')" id="btn-theme-neon" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-cyan-500/20 text-cyan-300 border-cyan-400">
+          ⚡ Neon Cockpit
+        </button>
+        <button onclick="setTheme('blueprint')" id="btn-theme-blueprint" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)]">
+          📐 Blueprint CAD
+        </button>
+        <button onclick="setTheme('thermal')" id="btn-theme-thermal" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)]">
+          🔥 Heatmap Térmico
+        </button>
+        <button onclick="setTheme('solid')" id="btn-theme-solid" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)]">
+          🚗 Showroom Sólido
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Studio Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Left Column: 3D Viewport + 2D Profile Silhouette Editor -->
+      <div class="lg:col-span-8 flex flex-col gap-4">
+        <!-- 3D Interactive Viewport -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 relative overflow-hidden shadow-sm">
+          <div class="flex items-center justify-between mb-2 px-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Viewport 3D em Tempo Real</span>
+              <span id="mesh-stats" class="text-xs text-[var(--muted-foreground)]"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleTurntable()" id="btn-turntable" class="px-2.5 py-1 rounded text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                🔄 Giro 360°: ON
+              </button>
+              <button onclick="setCameraPreset('iso')" class="px-2 py-1 rounded text-xs bg-[var(--background)] border border-[var(--border)] hover:border-cyan-400">
+                Isométrica
+              </button>
+              <button onclick="setCameraPreset('side')" class="px-2 py-1 rounded text-xs bg-[var(--background)] border border-[var(--border)] hover:border-cyan-400">
+                Lateral
+              </button>
+              <button onclick="setCameraPreset('front')" class="px-2 py-1 rounded text-xs bg-[var(--background)] border border-[var(--border)] hover:border-cyan-400">
+                Frente
+              </button>
+              <button onclick="setCameraPreset('top')" class="px-2 py-1 rounded text-xs bg-[var(--background)] border border-[var(--border)] hover:border-cyan-400">
+                Topo
+              </button>
+            </div>
+          </div>
+
+          <div class="relative w-full h-[360px] rounded-lg overflow-hidden border border-cyan-500/20 bg-[#070B12]">
+            <canvas id="viewport3d" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+            <!-- HUD Overlay inside 3D Viewport -->
+            <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1 bg-black/60 backdrop-blur-sm px-3 py-2 rounded-lg border border-cyan-500/30">
+              <div class="text-xs font-bold text-cyan-300 flex items-center gap-2">
+                <span>CHEVROLET CELTA 2010 1.0 VHC-E</span>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-slate-300">
+                <span id="hud-speed">0 km/h</span>
+                <span>•</span>
+                <span id="hud-rpm">850 RPM</span>
+                <span>•</span>
+                <span id="hud-temp" class="text-emerald-400">88°C</span>
+              </div>
+            </div>
+
+            <div class="absolute bottom-3 right-3 pointer-events-none text-xs text-slate-400 bg-black/60 px-2.5 py-1 rounded border border-white/10">
+              Arraste para girar • Scroll para Zoom
+            </div>
+          </div>
+        </div>
+
+        <!-- 2D Blueprint Silhouette Editor (Draw/Move Points like NeonPlan 3D) -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                ✏️ Editor de Planta Lateral 2D (Arraste os Nós Vermelhos/Cianos para Esculpir o Carro)
+              </span>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                Igual ao editor de paredes do NeonPlan 3D: mova os vértices do contorno do Celta e a malha 3D recalcula automaticamente!
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="applyPreset('hatch_stock')" class="px-2.5 py-1 rounded text-xs font-semibold bg-[var(--background)] border border-[var(--border)] hover:border-cyan-400">
+                Celta 2010 Original
+              </button>
+              <button onclick="applyPreset('tuned_gt')" class="px-2.5 py-1 rounded text-xs font-semibold bg-[var(--background)] border border-[var(--border)] hover:border-cyan-400">
+                Celta Track / Tunado
+              </button>
+              <button onclick="applyPreset('coupe_sport')" class="px-2.5 py-1 rounded text-xs font-semibold bg-[var(--background)] border border-[var(--border)] hover:border-cyan-400">
+                Perfil Agressivo
+              </button>
+            </div>
+          </div>
+
+          <div class="relative w-full h-[210px] rounded-lg overflow-hidden border border-cyan-500/20 bg-[#08101D]">
+            <canvas id="editor2d" class="w-full h-full block cursor-crosshair"></canvas>
+            <div id="node-tooltip" class="absolute top-2 left-2 pointer-events-none text-xs text-cyan-300 bg-black/70 px-2.5 py-1 rounded border border-cyan-500/30">
+              Passe o mouse ou arraste qualquer ponto numerado do contorno
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Controls, Parts Customization, OBD2 Live Binding & Export -->
+      <div class="lg:col-span-4 flex flex-col gap-4">
+        <!-- Tab Switcher -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-1.5 grid grid-cols-3 gap-1">
+          <button onclick="switchTab('parts')" id="tab-btn-parts" class="py-2 rounded-lg text-xs font-bold transition bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+            🔧 Carroceria & Peças
+          </button>
+          <button onclick="switchTab('obd')" id="tab-btn-obd" class="py-2 rounded-lg text-xs font-bold transition text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            📡 Sensores OBD2
+          </button>
+          <button onclick="switchTab('export')" id="tab-btn-export" class="py-2 rounded-lg text-xs font-bold transition text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            📦 Exportar 3D
+          </button>
+        </div>
+
+        <!-- TAB 1: BODY & PARTS CUSTOMIZATION -->
+        <div id="tab-parts" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col gap-3.5 shadow-sm">
+          <h2 class="text-sm font-bold text-cyan-400 border-b border-[var(--border)] pb-2">
+            Dimensões & Peças Modulares 3D
+          </h2>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>Largura da Carroceria (Eixo X)</span>
+              <span id="val-width" class="font-mono text-cyan-300">1.00x</span>
+            </div>
+            <input type="range" id="inp-width" min="0.80" max="1.30" step="0.02" value="1.00" oninput="updateConfig()" class="w-full accent-cyan-400" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>Altura da Suspensão (Rebaixamento)</span>
+              <span id="val-susp" class="font-mono text-cyan-300">0 mm</span>
+            </div>
+            <input type="range" id="inp-susp" min="-8" max="6" step="1" value="0" oninput="updateConfig()" class="w-full accent-cyan-400" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>Tamanho do Aro / Roda</span>
+              <span id="val-wheel" class="font-mono text-cyan-300">Aro 14"</span>
+            </div>
+            <input type="range" id="inp-wheel" min="11" max="18" step="0.5" value="14" oninput="updateConfig()" class="w-full accent-cyan-400" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>Abertura do Capô (Ver Motor VHC-E 3D)</span>
+              <span id="val-hood" class="font-mono text-cyan-300">0°</span>
+            </div>
+            <input type="range" id="inp-hood" min="0" max="45" step="1" value="0" oninput="updateConfig()" class="w-full accent-cyan-400" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>Abertura das Portas Laterais</span>
+              <span id="val-doors" class="font-mono text-cyan-300">0°</span>
+            </div>
+            <input type="range" id="inp-doors" min="0" max="55" step="1" value="0" oninput="updateConfig()" class="w-full accent-cyan-400" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <label class="flex items-center gap-2 text-xs bg-[var(--background)] p-2.5 rounded-lg border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="chk-spoiler" checked onchange="updateConfig()" class="accent-cyan-400" />
+              <span>Aerofólio Esportivo</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs bg-[var(--background)] p-2.5 rounded-lg border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="chk-underglow" checked onchange="updateConfig()" class="accent-cyan-400" />
+              <span>Neon Underglow</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs bg-[var(--background)] p-2.5 rounded-lg border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="chk-mirrors" checked onchange="updateConfig()" class="accent-cyan-400" />
+              <span>Retrovisores 3D</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs bg-[var(--background)] p-2.5 rounded-lg border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="chk-wireframe" checked onchange="updateConfig()" class="accent-cyan-400" />
+              <span>Arestas Luminosas</span>
+            </label>
+          </div>
+
+          <div class="pt-1">
+            <span class="text-xs block mb-1.5 text-[var(--muted-foreground)]">Cor Principal Neon / Pintura:</span>
+            <div class="flex items-center gap-2">
+              <button onclick="setCarColor('#00e5ff', '#162238')" class="w-7 h-7 rounded-full bg-[#00e5ff] border-2 border-white shadow"></button>
+              <button onclick="setCarColor('#ff1744', '#2b1219')" class="w-7 h-7 rounded-full bg-[#ff1744] border-2 border-transparent"></button>
+              <button onclick="setCarColor('#00e676', '#11291f')" class="w-7 h-7 rounded-full bg-[#00e676] border-2 border-transparent"></button>
+              <button onclick="setCarColor('#ffea00', '#2b2612')" class="w-7 h-7 rounded-full bg-[#ffea00] border-2 border-transparent"></button>
+              <button onclick="setCarColor('#d500f9', '#25122b')" class="w-7 h-7 rounded-full bg-[#d500f9] border-2 border-transparent"></button>
+              <button onclick="setCarColor('#e2e8f0', '#1e293b')" class="w-7 h-7 rounded-full bg-[#e2e8f0] border-2 border-transparent"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: LIVE OBD2 TELEMETRY BINDING -->
+        <div id="tab-obd" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 hidden flex-col gap-3.5 shadow-sm">
+          <h2 class="text-sm font-bold text-cyan-400 border-b border-[var(--border)] pb-2">
+            Vínculo de Entidades OBD2 (Estilo NeonPlan)
+          </h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Teste como o modelo 3D reage em tempo real aos PIDs enviados pelo ESP32 + ELM327:
+          </p>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>Velocidade (`PID 010D` -> Giro das Rodas)</span>
+              <span id="val-obd-speed" class="font-mono text-cyan-300">40 km/h</span>
+            </div>
+            <input type="range" id="inp-obd-speed" min="0" max="180" step="1" value="40" oninput="updateConfig()" class="w-full accent-cyan-400" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>Rotação (`PID 010C` -> Vibração Motor/Shift)</span>
+              <span id="val-obd-rpm" class="font-mono text-cyan-300">2400 RPM</span>
+            </div>
+            <input type="range" id="inp-obd-rpm" min="800" max="6800" step="50" value="2400" oninput="updateConfig()" class="w-full accent-cyan-400" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>Temp. Arrefecimento (`PID 0105` -> Heatmap)</span>
+              <span id="val-obd-temp" class="font-mono text-emerald-400">88 °C</span>
+            </div>
+            <input type="range" id="inp-obd-temp" min="60" max="110" step="1" value="88" oninput="updateConfig()" class="w-full accent-rose-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <label class="flex items-center gap-2 text-xs bg-[var(--background)] p-2.5 rounded-lg border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="chk-headlights" checked onchange="updateConfig()" class="accent-cyan-400" />
+              <span>💡 Faróis Acesos (Feixe 3D)</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs bg-[var(--background)] p-2.5 rounded-lg border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="chk-brakes" onchange="updateConfig()" class="accent-rose-500" />
+              <span>🛑 Luz de Freio Forte</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs bg-[var(--background)] p-2.5 rounded-lg border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="chk-hazard" onchange="updateConfig()" class="accent-amber-400" />
+              <span>⚠️ Pisca-Alerta (Setas)</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs bg-[var(--background)] p-2.5 rounded-lg border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="chk-overheat" onchange="simulateOverheat()" class="accent-rose-500" />
+              <span>🔥 Simular Fervura 99°C</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 3: EXPORT TO ANDROID KOTLIN / JSON -->
+        <div id="tab-export" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 hidden flex-col gap-3 shadow-sm">
+          <h2 class="text-sm font-bold text-cyan-400 border-b border-[var(--border)] pb-2">
+            Exportar Geometria para o App Android
+          </h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Gere os vértices 3D (`Vec3D`) ou JSON do modelo esculpido para usar diretamente no `DynamicVehicle3DView.kt` do seu Celta Launcher:
+          </p>
+          <div class="flex gap-2">
+            <button onclick="generateExport('kotlin')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30">
+              Gerar Código Kotlin
+            </button>
+            <button onclick="generateExport('json')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold bg-[var(--background)] border border-[var(--border)] hover:border-cyan-400">
+              Gerar JSON NeonPlan
+            </button>
+          </div>
+          <textarea id="export-output" readonly class="w-full h-48 bg-[#06090F] text-cyan-300 font-mono text-xs p-2.5 rounded-lg border border-cyan-500/30 custom-scroll"></textarea>
+          <button onclick="copyExport()" id="btn-copy" class="w-full py-2 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">
+            📋 Copiar para Área de Transferência
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ESTADO DO MODELO 3D & PERFIL EDITÁVEL (ESTILO NEONPLAN 3D)
+    // =========================================================================
+    // O perfil lateral 2D define os pontos (Z = comprimento de -105 a +100, Y = altura de -18 a +36)
+    // A partir desse perfil, o gerador 3D constrói a malha completa com chanfro lateral (waistline),
+    // caixas de roda, para-brisa, janelas, aerofólio, faróis, lanternas, retrovisores e motor VHC-E!
+    const PRESETS = {
+      hatch_stock: [
+        { id: 'front_bumper_bot', label: 'Para-choque Diant. Inf.', z: 92, y: -13 },
+        { id: 'front_bumper_mid', label: 'Grade / Ponta Frontal', z: 96, y: -3 },
+        { id: 'headlight_top',    label: 'Farol / Ponta do Capô', z: 88, y: 6 },
+        { id: 'windshield_base',  label: 'Base do Para-brisa',    z: 34, y: 12 },
+        { id: 'roof_front',       label: 'Topo do Para-brisa',    z: -4, y: 31 },
+        { id: 'roof_rear',        label: 'Teto Traseiro',         z: -62, y: 30 },
+        { id: 'hatch_mid',        label: 'Base Vidro Traseiro',   z: -90, y: 11 },
+        { id: 'rear_bumper_mid',  label: 'Para-choque Tras. Sup.',z: -96, y: -2 },
+        { id: 'rear_bumper_bot',  label: 'Para-choque Tras. Inf.',z: -94, y: -14 },
+        { id: 'sill_rear',        label: 'Soleira Traseira',      z: -42, y: -14 },
+        { id: 'sill_front',       label: 'Soleira Dianteira',     z: 38, y: -14 }
+      ],
+      tuned_gt: [
+        { id: 'front_bumper_bot', label: 'Spoiler Diant. Lip',    z: 98, y: -16 },
+        { id: 'front_bumper_mid', label: 'Grade Esportiva',       z: 99, y: -4 },
+        { id: 'headlight_top',    label: 'Farol Bad-Boy',         z: 90, y: 5 },
+        { id: 'windshield_base',  label: 'Base do Para-brisa',    z: 32, y: 11 },
+        { id: 'roof_front',       label: 'Teto Rebaixado Diant.', z: -6, y: 28 },
+        { id: 'roof_rear',        label: 'Teto Rebaixado Tras.',  z: -66, y: 27 },
+        { id: 'hatch_mid',        label: 'Traseira GT',           z: -93, y: 10 },
+        { id: 'rear_bumper_mid',  label: 'Difusor Traseiro Sup.', z: -99, y: -3 },
+        { id: 'rear_bumper_bot',  label: 'Difusor Traseiro Inf.', z: -97, y: -16 },
+        { id: 'sill_rear',        label: 'Saia Lateral Tras.',    z: -42, y: -16 },
+        { id: 'sill_front',       label: 'Saia Lateral Diant.',   z: 38, y: -16 }
+      ],
+      coupe_sport: [
+        { id: 'front_bumper_bot', label: 'Splitter Frontal',      z: 96, y: -15 },
+        { id: 'front_bumper_mid', label: 'Bico Aerodinâmico',     z: 100, y: -5 },
+        { id: 'headlight_top',    label: 'Farol Afilado',         z: 86, y: 4 },
+        { id: 'windshield_base',  label: 'Base Para-brisa',       z: 28, y: 10 },
+        { id: 'roof_front',       label: 'Teto Fastback Diant.',  z: -10, y: 26 },
+        { id: 'roof_rear',        label: 'Teto Fastback Tras.',   z: -55, y: 24 },
+        { id: 'hatch_mid',        label: 'Caimento Traseiro',     z: -95, y: 8 },
+        { id: 'rear_bumper_mid',  label: 'Para-choque Traseiro',  z: -98, y: -4 },
+        { id: 'rear_bumper_bot',  label: 'Extrator Inferior',     z: -95, y: -15 },
+        { id: 'sill_rear',        label: 'Soleira Traseira',      z: -42, y: -15 },
+        { id: 'sill_front',       label: 'Soleira Dianteira',     z: 38, y: -15 }
+      ]
+    };
+
+    let profileNodes = JSON.parse(JSON.stringify(PRESETS.hatch_stock));
+
+    let state = {
+      theme: 'neon', // 'neon' | 'blueprint' | 'thermal' | 'solid'
+      turntable: true,
+      yaw: -32,
+      pitch: 18,
+      zoom: 1.05,
+      widthScale: 1.0,
+      suspOffset: 0,
+      wheelRadius: 14,
+      hoodAngle: 0,
+      doorAngle: 0,
+      hasSpoiler: true,
+      hasUnderglow: true,
+      hasMirrors: true,
+      hasWireframe: true,
+      neonColor: '#00e5ff',
+      bodyColor: '#162238',
+      // OBD2 Live Telemetry
+      speedKmh: 40,
+      rpm: 2400,
+      coolantTemp: 88,
+      headlightsOn: true,
+      brakesOn: false,
+      hazardOn: false,
+      wheelSpinRad: 0,
+      gridOffsetZ: 0
+    };
+
+    // =========================================================================
+    // 2. GERADOR PROCEDURAL DE MALHA 3D COMPLETA DO CELTA A PARTIR DO PERFIL
+    // =========================================================================
+    function buildCarMesh() {
+      const vertices = [];
+      const faces = [];
+      const w = 40 * state.widthScale;
+      const susp = state.suspOffset;
+
+      const P = {};
+      profileNodes.forEach(n => {
+        P[n.id] = { z: n.z, y: n.y + susp };
+      });
+
+      function addV(x, y, z) {
+        vertices.push({ x, y, z });
+        return vertices.length - 1;
+      }
+
+      // Cinto de linha de cintura lateral (Waistline - mais larga que o teto e soleira, dando volume 3D real)
+      const wBumper = w * 0.88;
+      const wHood   = w * 0.92;
+      const wBelt   = w * 1.02;
+      const wRoof   = w * 0.78;
+      const wSill   = w * 0.95;
+
+      // --- ANÉIS DE SEÇÃO TRANSVERSAL (Esquerda = -X, Centro = 0, Direita = +X) ---
+      // 0: Para-choque dianteiro inferior (com curvatura central em V do Celta)
+      const fbBotL = addV(-wBumper, P.front_bumper_bot.y, P.front_bumper_bot.z - 4);
+      const fbBotC = addV(0,        P.front_bumper_bot.y, P.front_bumper_bot.z + 3);
+      const fbBotR = addV(wBumper,  P.front_bumper_bot.y, P.front_bumper_bot.z - 4);
+
+      // 1: Grade dianteira / Meio do para-choque
+      const fbMidL = addV(-wBumper, P.front_bumper_mid.y, P.front_bumper_mid.z - 5);
+      const fbMidC = addV(0,        P.front_bumper_mid.y, P.front_bumper_mid.z + 3);
+      const fbMidR = addV(wBumper,  P.front_bumper_mid.y, P.front_bumper_mid.z - 5);
+
+      // 2: Topo dos Faróis / Início do Capô
+      const hlTopL = addV(-wHood,   P.headlight_top.y,    P.headlight_top.z - 3);
+      const hlTopC = addV(0,        P.headlight_top.y + 1.5, P.headlight_top.z + 2);
+      const hlTopR = addV(wHood,    P.headlight_top.y,    P.headlight_top.z - 3);
+
+      // 3: Base do Para-brisa (Cowl)
+      const wsBaseL = addV(-wBelt,  P.windshield_base.y,  P.windshield_base.z);
+      const wsBaseC = addV(0,       P.windshield_base.y + 1, P.windshield_base.z + 2);
+      const wsBaseR = addV(wBelt,   P.windshield_base.y,  P.windshield_base.z);
+
+      // 4: Topo Frontal do Teto
+      const rfFrontL = addV(-wRoof, P.roof_front.y,       P.roof_front.z);
+      const rfFrontC = addV(0,      P.roof_front.y + 1.5, P.roof_front.z + 1);
+      const rfFrontR = addV(wRoof,  P.roof_front.y,       P.roof_front.z);
+
+      // 5: Topo Traseiro do Teto
+      const rfRearL  = addV(-wRoof, P.roof_rear.y,        P.roof_rear.z);
+      const rfRearC  = addV(0,      P.roof_rear.y + 1.2,  P.roof_rear.z - 1);
+      const rfRearR  = addV(wRoof,  P.roof_rear.y,        P.roof_rear.z);
+
+      // 6: Base do Vidro Traseiro / Linha de Cintura Traseira
+      const htMidL   = addV(-wBelt * 0.94, P.hatch_mid.y, P.hatch_mid.z + 2);
+      const htMidC   = addV(0,             P.hatch_mid.y, P.hatch_mid.z - 2);
+      const htMidR   = addV(wBelt * 0.94,  P.hatch_mid.y, P.hatch_mid.z + 2);
+
+      // 7: Para-choque Traseiro Superior
+      const rbMidL   = addV(-wBumper, P.rear_bumper_mid.y, P.rear_bumper_mid.z + 3);
+      const rbMidC   = addV(0,        P.rear_bumper_mid.y, P.rear_bumper_mid.z - 2);
+      const rbMidR   = addV(wBumper,  P.rear_bumper_mid.y, P.rear_bumper_mid.z + 3);
+
+      // 8: Para-choque Traseiro Inferior
+      const rbBotL   = addV(-wBumper * 0.95, P.rear_bumper_bot.y, P.rear_bumper_bot.z + 3);
+      const rbBotC   = addV(0,               P.rear_bumper_bot.y, P.rear_bumper_bot.z - 1);
+      const rbBotR   = addV(wBumper * 0.95,  P.rear_bumper_bot.y, P.rear_bumper_bot.z + 3);
+
+      // 9: Soleiras Laterais e Vinco Lateral do Celta
+      const sillFL   = addV(-wSill, P.sill_front.y, P.sill_front.z);
+      const sillFR   = addV(wSill,  P.sill_front.y, P.sill_front.z);
+      const sillRL   = addV(-wSill, P.sill_rear.y,  P.sill_rear.z);
+      const sillRR   = addV(wSill,  P.sill_rear.y,  P.sill_rear.z);
+
+      // Coluna B (Divisão de Janela Lateral Dianteira/Traseira do Celta)
+      const bPillarTopZ = (P.roof_front.z + P.roof_rear.z) * 0.48;
+      const bPillarBotZ = (P.windshield_base.z + P.hatch_mid.z) * 0.45;
+      const bPillarTopY = (P.roof_front.y + P.roof_rear.y) * 0.5;
+      const bPillarBotY = (P.windshield_base.y + P.hatch_mid.y) * 0.5;
+
+      const bpTopL = addV(-wRoof * 1.01, bPillarTopY, bPillarTopZ);
+      const bpTopR = addV(wRoof * 1.01,  bPillarTopY, bPillarTopZ);
+      const bpBotL = addV(-wBelt * 1.01, bPillarBotY, bPillarBotZ);
+      const bpBotR = addV(wBelt * 1.01,  bPillarBotY, bPillarBotZ);
+
+      // --- COMPARTIMENTO DO MOTOR VHC-E 1.0 (Visível ao abrir o capô!) ---
+      const engY = P.headlight_top.y - 4;
+      const engZ1 = P.windshield_base.z + 10;
+      const engZ2 = P.headlight_top.z - 12;
+      const e1 = addV(-wHood * 0.55, engY, engZ1);
+      const e2 = addV(wHood * 0.55,  engY, engZ1);
+      const e3 = addV(wHood * 0.55,  engY, engZ2);
+      const e4 = addV(-wHood * 0.55, engY, engZ2);
+      const e5 = addV(-wHood * 0.45, engY + 7, engZ1 + 4);
+      const e6 = addV(wHood * 0.45,  engY + 7, engZ1 + 4);
+      const e7 = addV(wHood * 0.45,  engY + 6, engZ2 - 4);
+      const e8 = addV(-wHood * 0.45, engY + 6, engZ2 - 4);
+
+      if (state.hoodAngle > 1) {
+        faces.push({ idx: [e1, e2, e3, e4], part: 'engine_bay', color: '#0c121e' });
+        faces.push({ idx: [e5, e6, e7, e8], part: 'engine_block', color: '#ff3d00' });
+        faces.push({ idx: [e1, e2, e6, e5], part: 'engine_block', color: '#37474f' });
+        faces.push({ idx: [e2, e3, e7, e6], part: 'engine_block', color: '#263238' });
+        faces.push({ idx: [e4, e1, e5, e8], part: 'engine_block', color: '#263238' });
+      }
+
+      // --- CAPÔ ARTICULADO (Abre até 45 graus na dobradiça junto ao para-brisa) ---
+      const hoodRad = (state.hoodAngle * Math.PI) / 180;
+      function rotHood(y, z) {
+        const dy = y - P.windshield_base.y;
+        const dz = z - P.windshield_base.z;
+        return {
+          y: P.windshield_base.y + dy * Math.cos(hoodRad) + dz * Math.sin(hoodRad),
+          z: P.windshield_base.z - dy * Math.sin(hoodRad) + dz * Math.cos(hoodRad)
+        };
+      }
+      const hFL = rotHood(P.headlight_top.y, P.headlight_top.z - 3);
+      const hFC = rotHood(P.headlight_top.y + 1.5, P.headlight_top.z + 2);
+      const hoodFL = addV(-wHood, hFL.y, hFL.z);
+      const hoodFC = addV(0,      hFC.y, hFC.z);
+      const hoodFR = addV(wHood,  hFL.y, hFL.z);
+
+      faces.push({ idx: [wsBaseL, wsBaseC, hoodFC, hoodFL], part: 'hood', color: state.bodyColor });
+      faces.push({ idx: [wsBaseC, wsBaseR, hoodFR, hoodFC], part: 'hood', color: state.bodyColor });
+
+      // --- PARA-CHOQUE DIANTEIRO & GRADE COM GRAVATINHA ---
+      faces.push({ idx: [fbBotL, fbBotC, fbMidC, fbMidL], part: 'body', color: state.bodyColor });
+      faces.push({ idx: [fbBotC, fbBotR, fbMidR, fbMidC], part: 'body', color: state.bodyColor });
+      faces.push({ idx: [fbMidL, fbMidC, hlTopC, hlTopL], part: 'grille', color: '#0b101b' });
+      faces.push({ idx: [fbMidC, fbMidR, hlTopR, hlTopC], part: 'grille', color: '#0b101b' });
+
+      // Faróis Dianteiros "Olho de Gato" Celta 2010
+      const fl1 = addV(-wHood * 0.96, P.headlight_top.y + 0.5, P.headlight_top.z - 2.5);
+      const fl2 = addV(-wHood * 0.45, P.headlight_top.y - 1.5, P.headlight_top.z + 1.2);
+      const fl3 = addV(-wHood * 0.48, P.front_bumper_mid.y + 1, P.front_bumper_mid.z + 1.5);
+      const fl4 = addV(-wBumper * 0.98, P.front_bumper_mid.y + 2, P.front_bumper_mid.z - 4);
+      faces.push({ idx: [fl1, fl2, fl3, fl4], part: 'headlight', isLight: true, color: state.headlightsOn ? '#00e5ff' : '#334155' });
+
+      const fr1 = addV(wHood * 0.45, P.headlight_top.y - 1.5, P.headlight_top.z + 1.2);
+      const fr2 = addV(wHood * 0.96, P.headlight_top.y + 0.5, P.headlight_top.z - 2.5);
+      const fr3 = addV(wBumper * 0.98, P.front_bumper_mid.y + 2, P.front_bumper_mid.z - 4);
+      const fr4 = addV(wHood * 0.48, P.front_bumper_mid.y + 1, P.front_bumper_mid.z + 1.5);
+      faces.push({ idx: [fr1, fr2, fr3, fr4], part: 'headlight', isLight: true, color: state.headlightsOn ? '#00e5ff' : '#334155' });
+
+      // Gravatinha Chevrolet Dourada/Neon no centro da grade
+      const bw1 = addV(-6, P.front_bumper_mid.y + 3.5, P.front_bumper_mid.z + 3.6);
+      const bw2 = addV(6,  P.front_bumper_mid.y + 3.5, P.front_bumper_mid.z + 3.6);
+      const bw3 = addV(5,  P.front_bumper_mid.y + 1.0, P.front_bumper_mid.z + 3.6);
+      const bw4 = addV(-5, P.front_bumper_mid.y + 1.0, P.front_bumper_mid.z + 3.6);
+      faces.push({ idx: [bw1, bw2, bw3, bw4], part: 'emblem', isLight: true, color: '#ffea00' });
+
+      // --- PARA-BRISA E TETO SUBDIVIDIDO ---
+      faces.push({ idx: [wsBaseL, wsBaseC, rfFrontC, rfFrontL], part: 'glass', isGlass: true, color: state.neonColor });
+      faces.push({ idx: [wsBaseC, wsBaseR, rfFrontR, rfFrontC], part: 'glass', isGlass: true, color: state.neonColor });
+
+      faces.push({ idx: [rfFrontL, rfFrontC, rfRearC, rfRearL], part: 'roof', color: state.bodyColor });
+      faces.push({ idx: [rfFrontC, rfFrontR, rfRearR, rfRearC], part: 'roof', color: state.bodyColor });
+
+      // --- VIDRO TRASEIRO HATCH E TAMPA DO PORTA-MALAS ---
+      faces.push({ idx: [rfRearL, rfRearC, htMidC, htMidL], part: 'glass', isGlass: true, color: state.neonColor });
+      faces.push({ idx: [rfRearC, rfRearR, htMidR, htMidC], part: 'glass', isGlass: true, color: state.neonColor });
+
+      faces.push({ idx: [htMidL, htMidC, rbMidC, rbMidL], part: 'body', color: state.bodyColor });
+      faces.push({ idx: [htMidC, htMidR, rbMidR, rbMidC], part: 'body', color: state.bodyColor });
+      faces.push({ idx: [rbMidL, rbMidC, rbBotC, rbBotL], part: 'body', color: state.bodyColor });
+      faces.push({ idx: [rbMidC, rbMidR, rbBotR, rbBotC], part: 'body', color: state.bodyColor });
+
+      // Lanternas Traseiras Verticais do Celta
+      const tailColor = state.brakesOn ? '#ff1744' : '#b71c1c';
+      const tl1 = addV(-wBelt * 0.92, P.hatch_mid.y + 2, P.hatch_mid.z + 1.5);
+      const tl2 = addV(-wBelt * 0.72, P.hatch_mid.y + 1, P.hatch_mid.z - 1.2);
+      const tl3 = addV(-wBumper * 0.75, P.rear_bumper_mid.y + 1, P.rear_bumper_mid.z - 1.2);
+      const tl4 = addV(-wBumper * 0.96, P.rear_bumper_mid.y + 2, P.rear_bumper_mid.z + 2.2);
+      faces.push({ idx: [tl1, tl2, tl3, tl4], part: 'taillight', isLight: true, color: tailColor });
+
+      const tr1 = addV(wBelt * 0.72, P.hatch_mid.y + 1, P.hatch_mid.z - 1.2);
+      const tr2 = addV(wBelt * 0.92, P.hatch_mid.y + 2, P.hatch_mid.z + 1.5);
+      const tr3 = addV(wBumper * 0.96, P.rear_bumper_mid.y + 2, P.rear_bumper_mid.z + 2.2);
+      const tr4 = addV(wBumper * 0.75, P.rear_bumper_mid.y + 1, P.rear_bumper_mid.z - 1.2);
+      faces.push({ idx: [tr1, tr2, tr3, tr4], part: 'taillight', isLight: true, color: tailColor });
+
+      // --- LATERAIS, JANELAS DIVIDIDAS E PORTAS ARTICULADAS ---
+      // Para-lamas dianteiros
+      faces.push({ idx: [fbBotL, fbMidL, hlTopL, wsBaseL, sillFL], part: 'body', color: state.bodyColor });
+      faces.push({ idx: [fbBotR, sillFR, wsBaseR, hlTopR, fbMidR], part: 'body', color: state.bodyColor });
+
+      // Para-lamas traseiros e Janela Traseira (Quarter Glass)
+      faces.push({ idx: [bpTopL, rfRearL, htMidL, bpBotL], part: 'glass', isGlass: true, color: state.neonColor });
+      faces.push({ idx: [bpTopR, bpBotR, htMidR, rfRearR], part: 'glass', isGlass: true, color: state.neonColor });
+
+      faces.push({ idx: [bpBotL, htMidL, rbMidL, rbBotL, sillRL], part: 'body', color: state.bodyColor });
+      faces.push({ idx: [bpBotR, sillRR, rbBotR, rbMidR, htMidR], part: 'body', color: state.bodyColor });
+
+      // Portas Articuladas (Girando no eixo Z de wsBase/sillF)
+      const doorRad = (state.doorAngle * Math.PI) / 180;
+      function rotDoor(x, z, side) {
+        const pivotX = side * wBelt;
+        const pivotZ = P.windshield_base.z;
+        const dx = x - pivotX;
+        const dz = z - pivotZ;
+        const ang = side * doorRad;
+        return {
+          x: pivotX + dx * Math.cos(ang) - dz * Math.sin(ang),
+          z: pivotZ + dx * Math.sin(ang) + dz * Math.cos(ang)
+        };
+      }
+
+      // Porta Esquerda (-1)
+      const dL_topR = rotDoor(-wRoof, bPillarTopZ, -1);
+      const dL_botR = rotDoor(-wBelt, bPillarBotZ, -1);
+      const dL_silR = rotDoor(-wSill, P.sill_rear.z, -1);
+      const vDL_topR = addV(dL_topR.x, bPillarTopY, dL_topR.z);
+      const vDL_botR = addV(dL_botR.x, bPillarBotY, dL_botR.z);
+      const vDL_silR = addV(dL_silR.x, P.sill_rear.y, dL_silR.z);
+
+      faces.push({ idx: [wsBaseL, rfFrontL, vDL_topR, vDL_botR], part: 'glass', isGlass: true, color: state.neonColor });
+      faces.push({ idx: [sillFL, wsBaseL, vDL_botR, vDL_silR], part: 'door', color: state.bodyColor });
+
+      // Porta Direita (+1)
+      const dR_topR = rotDoor(wRoof, bPillarTopZ, 1);
+      const dR_botR = rotDoor(wBelt, bPillarBotZ, 1);
+      const dR_silR = rotDoor(wSill, P.sill_rear.z, 1);
+      const vDR_topR = addV(dR_topR.x, bPillarTopY, dR_topR.z);
+      const vDR_botR = addV(dR_botR.x, bPillarBotY, dR_botR.z);
+      const vDR_silR = addV(dR_silR.x, P.sill_rear.y, dR_silR.z);
+
+      faces.push({ idx: [wsBaseR, vDR_botR, vDR_topR, rfFrontR], part: 'glass', isGlass: true, color: state.neonColor });
+      faces.push({ idx: [sillFR, vDR_silR, vDR_botR, wsBaseR], part: 'door', color: state.bodyColor });
+
+      // --- AEROFÓLIO TRASEIRO ESPORTIVO (OPCIONAL) ---
+      if (state.hasSpoiler) {
+        const spY = P.roof_rear.y + 4.5;
+        const spZ1 = P.roof_rear.z - 2;
+        const spZ2 = P.roof_rear.z - 12;
+        const s1 = addV(-wRoof * 0.96, spY, spZ1);
+        const s2 = addV(wRoof * 0.96,  spY, spZ1);
+        const s3 = addV(wRoof * 0.92,  spY + 1.5, spZ2);
+        const s4 = addV(-wRoof * 0.92, spY + 1.5, spZ2);
+        faces.push({ idx: [s1, s2, s3, s4], part: 'spoiler', color: state.bodyColor });
+        // Suportes do aerofólio
+        faces.push({ idx: [rfRearL, s1, s4], part: 'spoiler', color: state.bodyColor });
+        faces.push({ idx: [rfRearR, s3, s2], part: 'spoiler', color: state.bodyColor });
+      }
+
+      // --- RETROVISORES 3D ---
+      if (state.hasMirrors) {
+        const mY = P.windshield_base.y + 3;
+        const mZ = P.windshield_base.z - 4;
+        const ml1 = addV(-wBelt, mY, mZ + 3);
+        const ml2 = addV(-wBelt - 8, mY + 1, mZ);
+        const ml3 = addV(-wBelt - 7, mY - 3, mZ - 2);
+        faces.push({ idx: [ml1, ml2, ml3], part: 'mirror', color: state.bodyColor });
+
+        const mr1 = addV(wBelt, mY, mZ + 3);
+        const mr2 = addV(wBelt + 8, mY + 1, mZ);
+        const mr3 = addV(wBelt + 7, mY - 3, mZ - 2);
+        faces.push({ idx: [mr1, mr3, mr2], part: 'mirror', color: state.bodyColor });
+      }
+
+      // --- RODAS 3D POLIGONAIS COM AROS GIRATÓRIOS ---
+      const wheelSpecs = [
+        { x: -wSill - 2, y: -14, z: 56 },
+        { x:  wSill + 2, y: -14, z: 56 },
+        { x: -wSill - 2, y: -14, z: -62 },
+        { x:  wSill + 2, y: -14, z: -62 }
+      ];
+
+      return { vertices, faces, wheelSpecs, w };
+    }
+
+    // =========================================================================
+    // 3. RENDERIZADOR 3D INTERATIVO (CANVAS 3D COM SHADERS NEON / BLUEPRINT / THERMAL)
+    // =========================================================================
+    const canvas3d = document.getElementById('viewport3d');
+    const ctx3d = canvas3d.getContext('2d');
+
+    function rotatePoint(v, yawRad, pitchRad) {
+      // Yaw (Y axis)
+      const cosY = Math.cos(yawRad);
+      const sinY = Math.sin(yawRad);
+      const x1 = v.x * cosY + v.z * sinY;
+      const z1 = -v.x * sinY + v.z * cosY;
+      // Pitch (X axis)
+      const cosX = Math.cos(pitchRad);
+      const sinX = Math.sin(pitchRad);
+      const y2 = v.y * cosX - z1 * sinX;
+      const z2 = v.y * sinX + z1 * cosX;
+      return { x: x1, y: y2, z: z2 };
+    }
+
+    function projectPoint(v, width, height) {
+      const fov = 420 * state.zoom;
+      const distance = 310;
+      const depth = v.z + distance;
+      const scale = depth > 10 ? fov / depth : fov / 10;
+      return {
+        x: width / 2 + v.x * scale,
+        y: height / 2 - v.y * scale + 12,
+        scale,
+        depth
+      };
+    }
+
+    function getThermalColor(tempC, part) {
+      const t = Math.max(0, Math.min(1, (tempC - 70) / 35)); // 0 at 70C, 1 at 105C
+      if (part === 'hood' || part === 'engine_block' || part === 'grille') {
+        const r = Math.round(20 + 235 * t);
+        const g = Math.round(180 * (1 - Math.abs(t - 0.5) * 1.6));
+        const b = Math.round(255 * (1 - t));
+        return `rgb(${r},${g},${b})`;
+      }
+      return '#102038';
+    }
+
+    function render3D() {
+      const rect = canvas3d.getBoundingClientRect();
+      if (canvas3d.width !== rect.width || canvas3d.height !== rect.height) {
+        canvas3d.width = rect.width;
+        canvas3d.height = rect.height;
+      }
+      const W = canvas3d.width;
+      const H = canvas3d.height;
+
+      // Fundo de acordo com o tema
+      if (state.theme === 'blueprint') {
+        ctx3d.fillStyle = '#071936';
+      } else if (state.theme === 'solid') {
+        ctx3d.fillStyle = '#111827';
+      } else {
+        ctx3d.fillStyle = '#060A12';
+      }
+      ctx3d.fillRect(0, 0, W, H);
+
+      const yawRad = (state.yaw * Math.PI) / 180;
+      const pitchRad = (state.pitch * Math.PI) / 180;
+
+      // 1. Piso / Grade 3D em movimento conforme a velocidade OBD2
+      ctx3d.lineWidth = 1;
+      const gridColor = state.theme === 'blueprint' ? 'rgba(120, 200, 255, 0.22)' : 'rgba(0, 229, 255, 0.14)';
+      ctx3d.strokeStyle = gridColor;
+
+      const floorY = -26;
+      for (let gx = -160; gx <= 160; gx += 32) {
+        const p1 = projectPoint(rotatePoint({ x: gx, y: floorY, z: -180 }, yawRad, pitchRad), W, H);
+        const p2 = projectPoint(rotatePoint({ x: gx, y: floorY, z: 180 }, yawRad, pitchRad), W, H);
+        ctx3d.beginPath();
+        ctx3d.moveTo(p1.x, p1.y);
+        ctx3d.lineTo(p2.x, p2.y);
+        ctx3d.stroke();
+      }
+      for (let gz = -180; gz <= 180; gz += 32) {
+        const zAnim = ((gz - state.gridOffsetZ + 180) % 360) - 180;
+        const p1 = projectPoint(rotatePoint({ x: -160, y: floorY, z: zAnim }, yawRad, pitchRad), W, H);
+        const p2 = projectPoint(rotatePoint({ x: 160, y: floorY, z: zAnim }, yawRad, pitchRad), W, H);
+        ctx3d.beginPath();
+        ctx3d.moveTo(p1.x, p1.y);
+        ctx3d.lineTo(p2.x, p2.y);
+        ctx3d.stroke();
+      }
+
+      const { vertices, faces, wheelSpecs, w } = buildCarMesh();
+
+      // Vibração sutil por RPM no motor
+      const rpmVib = state.rpm > 3500 ? Math.sin(performance.now() * 0.08) * 0.45 : 0;
+
+      // 2. Neon Underglow no piso abaixo do Celta
+      if (state.hasUnderglow && state.theme !== 'blueprint') {
+        const ugPts = [
+          { x: -w * 0.9, y: floorY + 1, z: 75 },
+          { x:  w * 0.9, y: floorY + 1, z: 75 },
+          { x:  w * 0.9, y: floorY + 1, z: -80 },
+          { x: -w * 0.9, y: floorY + 1, z: -80 }
+        ].map(p => projectPoint(rotatePoint(p, yawRad, pitchRad), W, H));
+
+        ctx3d.save();
+        ctx3d.fillStyle = state.coolantTemp >= 95 ? 'rgba(255, 23, 68, 0.28)' : state.neonColor + '33';
+        ctx3d.shadowColor = state.coolantTemp >= 95 ? '#ff1744' : state.neonColor;
+        ctx3d.shadowBlur = 28;
+        ctx3d.beginPath();
+        ctx3d.moveTo(ugPts[0].x, ugPts[0].y);
+        ugPts.slice(1).forEach(p => ctx3d.lineTo(p.x, p.y));
+        ctx3d.closePath();
+        ctx3d.fill();
+        ctx3d.restore();
+      }
+
+      // 3. Feixe Luminoso 3D dos Faróis no chão
+      if (state.headlightsOn) {
+        [-w * 0.65, w * 0.65].forEach(lx => {
+          const b1 = projectPoint(rotatePoint({ x: lx - 6, y: -4, z: 92 }, yawRad, pitchRad), W, H);
+          const b2 = projectPoint(rotatePoint({ x: lx + 6, y: -4, z: 92 }, yawRad, pitchRad), W, H);
+          const b3 = projectPoint(rotatePoint({ x: lx + 26, y: floorY, z: 185 }, yawRad, pitchRad), W, H);
+          const b4 = projectPoint(rotatePoint({ x: lx - 26, y: floorY, z: 185 }, yawRad, pitchRad), W, H);
+
+          ctx3d.fillStyle = 'rgba(0, 229, 255, 0.14)';
+          ctx3d.beginPath();
+          ctx3d.moveTo(b1.x, b1.y);
+          ctx3d.lineTo(b2.x, b2.y);
+          ctx3d.lineTo(b3.x, b3.y);
+          ctx3d.lineTo(b4.x, b4.y);
+          ctx3d.closePath();
+          ctx3d.fill();
+        });
+      }
+
+      // Transforma todos os vértices
+      const transformed = vertices.map(v => rotatePoint({ x: v.x, y: v.y + rpmVib, z: v.z }, yawRad, pitchRad));
+      const projected = transformed.map(v => projectPoint(v, W, H));
+
+      // Ordena faces por Z (Painter's Algorithm)
+      const sortedFaces = faces.map(f => {
+        const avgZ = f.idx.reduce((acc, i) => acc + transformed[i].z, 0) / f.idx.length;
+        return { f, avgZ };
+      }).sort((a, b) => a.avgZ - b.avgZ);
+
+      // 4. Desenha Faces Poligonais
+      sortedFaces.forEach(({ f }) => {
+        const p0 = transformed[f.idx[0]];
+        const p1 = transformed[f.idx[1]];
+        const p2 = transformed[f.idx[2]];
+
+        const ax = p1.x - p0.x, ay = p1.y - p0.y, az = p1.z - p0.z;
+        const bx = p2.x - p0.x, by = p2.y - p0.y, bz = p2.z - p0.z;
+        const nx = ay * bz - az * by;
+        const ny = az * bx - ax * bz;
+        const nz = ax * by - ay * bx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        const light = Math.max(0.28, Math.min(1.0, 0.45 + 0.55 * ((nz / len + ny / len * 0.5))));
+
+        ctx3d.beginPath();
+        const first = projected[f.idx[0]];
+        ctx3d.moveTo(first.x, first.y);
+        for (let i = 1; i < f.idx.length; i++) {
+          ctx3d.lineTo(projected[f.idx[i]].x, projected[f.idx[i]].y);
+        }
+        ctx3d.closePath();
+
+        // Preenchimento por tema
+        if (state.theme === 'blueprint') {
+          ctx3d.fillStyle = f.isGlass ? 'rgba(0, 190, 255, 0.18)' : 'rgba(10, 42, 88, 0.78)';
+        } else if (state.theme === 'thermal') {
+          ctx3d.fillStyle = getThermalColor(state.coolantTemp, f.part);
+        } else if (f.isLight) {
+          ctx3d.fillStyle = f.color;
+        } else if (f.isGlass) {
+          ctx3d.fillStyle = state.neonColor + '44';
+        } else if (f.part === 'hood' && state.coolantTemp >= 93) {
+          ctx3d.fillStyle = getThermalColor(state.coolantTemp, 'hood');
+        } else {
+          ctx3d.fillStyle = f.color;
+          ctx3d.globalAlpha = 0.85 * light + 0.15;
+        }
+
+        ctx3d.fill();
+        ctx3d.globalAlpha = 1.0;
+
+        // Arestas Neon / Blueprint
+        if (state.hasWireframe || state.theme === 'blueprint') {
+          ctx3d.lineWidth = f.isGlass || f.isLight ? 1.5 : 1.0;
+          ctx3d.strokeStyle = state.theme === 'blueprint'
+            ? '#67e8f9'
+            : (f.isGlass ? state.neonColor : state.neonColor + '66');
+          ctx3d.stroke();
+        }
+      });
+
+      // 5. Desenha Rodas 3D com Raios Giratórios na Velocidade Real
+      const rPxBase = state.wheelRadius * 0.95;
+      wheelSpecs.forEach(ws => {
+        const center3D = rotatePoint(ws, yawRad, pitchRad);
+        const center2D = projectPoint(center3D, W, H);
+        const r = Math.max(8, rPxBase * (center2D.scale * 0.82));
+
+        // Pneu
+        ctx3d.beginPath();
+        ctx3d.arc(center2D.x, center2D.y, r, 0, Math.PI * 2);
+        ctx3d.fillStyle = '#090d16';
+        ctx3d.fill();
+        ctx3d.lineWidth = 2.2;
+        ctx3d.strokeStyle = state.neonColor;
+        ctx3d.stroke();
+
+        // Calota / Aro e 5 Raios girando
+        ctx3d.beginPath();
+        ctx3d.arc(center2D.x, center2D.y, r * 0.65, 0, Math.PI * 2);
+        ctx3d.strokeStyle = state.neonColor + '88';
+        ctx3d.lineWidth = 1.2;
+        ctx3d.stroke();
+
+        for (let s = 0; s < 5; s++) {
+          const ang = state.wheelSpinRad + (s * Math.PI * 2) / 5;
+          ctx3d.beginPath();
+          ctx3d.moveTo(center2D.x, center2D.y);
+          ctx3d.lineTo(center2D.x + Math.cos(ang) * r * 0.65, center2D.y + Math.sin(ang) * r * 0.65);
+          ctx3d.stroke();
+        }
+      });
+
+      // 6. Pisca-Alerta (Setas Piscando nos 4 cantos)
+      if (state.hazardOn && Math.floor(performance.now() / 350) % 2 === 0) {
+        const blinkPts = [
+          { x: -w * 0.9, y: P.front_bumper_mid.y + 2, z: P.front_bumper_mid.z },
+          { x:  w * 0.9, y: P.front_bumper_mid.y + 2, z: P.front_bumper_mid.z },
+          { x: -w * 0.9, y: P.rear_bumper_mid.y + 4,  z: P.rear_bumper_mid.z },
+          { x:  w * 0.9, y: P.rear_bumper_mid.y + 4,  z: P.rear_bumper_mid.z }
+        ];
+        blinkPts.forEach(bp => {
+          const pt = projectPoint(rotatePoint(bp, yawRad, pitchRad), W, H);
+          ctx3d.beginPath();
+          ctx3d.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+          ctx3d.fillStyle = '#ffab00';
+          ctx3d.fill();
+        });
+      }
+
+      document.getElementById('mesh-stats').textContent = `(${vertices.length} vértices • ${faces.length} polígonos 3D)`;
+    }
+
+    // =========================================================================
+    // 4. EDITOR 2D DE PLANTA LATERAL (DRAG & DROP DOS NÓS DO CONTORNO)
+    // =========================================================================
+    const canvas2d = document.getElementById('editor2d');
+    const ctx2d = canvas2d.getContext('2d');
+    let draggingNodeIdx = -1;
+    let hoveredNodeIdx = -1;
+
+    function modelToEditor2D(z, y, W, H) {
+      // Z vai de +110 (esquerda, frente do carro) até -110 (direita, traseira do carro)
+      const px = W / 2 - z * (W / 245);
+      const py = H * 0.62 - y * (H / 75);
+      return { x: px, y: py };
+    }
+
+    function editor2DToModel(px, py, W, H) {
+      const z = Math.round(((W / 2 - px) / (W / 245)));
+      const y = Math.round(((H * 0.62 - py) / (H / 75)));
+      return {
+        z: Math.max(-108, Math.min(108, z)),
+        y: Math.max(-22, Math.min(42, y))
+      };
+    }
+
+    function renderEditor2D() {
+      const rect = canvas2d.getBoundingClientRect();
+      if (canvas2d.width !== rect.width || canvas2d.height !== rect.height) {
+        canvas2d.width = rect.width;
+        canvas2d.height = rect.height;
+      }
+      const W = canvas2d.width;
+      const H = canvas2d.height;
+
+      ctx2d.fillStyle = '#07111F';
+      ctx2d.fillRect(0, 0, W, H);
+
+      // Grade Blueprint 2D
+      ctx2d.strokeStyle = 'rgba(0, 229, 255, 0.08)';
+      ctx2d.lineWidth = 1;
+      for (let x = 0; x < W; x += 24) {
+        ctx2d.beginPath(); ctx2d.moveTo(x, 0); ctx2d.lineTo(x, H); ctx2d.stroke();
+      }
+      for (let y = 0; y < H; y += 24) {
+        ctx2d.beginPath(); ctx2d.moveTo(0, y); ctx2d.lineTo(W, y); ctx2d.stroke();
+      }
+
+      // Desenha Rodas de Referência no Blueprint 2D
+      [56, -62].forEach(wz => {
+        const wp = modelToEditor2D(wz, -14 - state.suspOffset, W, H);
+        const r = state.wheelRadius * (H / 75);
+        ctx2d.beginPath();
+        ctx2d.arc(wp.x, wp.y, r, 0, Math.PI * 2);
+        ctx2d.fillStyle = 'rgba(0, 229, 255, 0.1)';
+        ctx2d.fill();
+        ctx2d.strokeStyle = 'rgba(0, 229, 255, 0.45)';
+        ctx2d.stroke();
+      });
+
+      // Desenha Polígono da Silhueta do Celta
+      const pts = profileNodes.map(n => modelToEditor2D(n.z, n.y, W, H));
+      ctx2d.beginPath();
+      ctx2d.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx2d.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx2d.closePath();
+      ctx2d.fillStyle = 'rgba(0, 229, 255, 0.15)';
+      ctx2d.fill();
+      ctx2d.lineWidth = 2;
+      ctx2d.strokeStyle = '#00e5ff';
+      ctx2d.stroke();
+
+      // Desenha os Nós Arrastáveis
+      pts.forEach((pt, idx) => {
+        const isActive = idx === draggingNodeIdx || idx === hoveredNodeIdx;
+        ctx2d.beginPath();
+        ctx2d.arc(pt.x, pt.y, isActive ? 7 : 5, 0, Math.PI * 2);
+        ctx2d.fillStyle = isActive ? '#ff1744' : '#00e5ff';
+        ctx2d.fill();
+        ctx2d.lineWidth = 2;
+        ctx2d.strokeStyle = '#ffffff';
+        ctx2d.stroke();
+
+        ctx2d.fillStyle = '#94a3b8';
+        ctx2d.font = 'bold 10px monospace';
+        ctx2d.fillText(idx + 1, pt.x - 3, pt.y - 9);
+      });
+    }
+
+    // Eventos de Arraste no Editor 2D
+    canvas2d.addEventListener('pointerdown', e => {
+      const rect = canvas2d.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const pts = profileNodes.map(n => modelToEditor2D(n.z, n.y, canvas2d.width, canvas2d.height));
+      draggingNodeIdx = pts.findIndex(p => Math.hypot(p.x - mx, p.y - my) < 14);
+      if (draggingNodeIdx !== -1) {
+        canvas2d.setPointerCapture(e.pointerId);
+      }
+    });
+
+    canvas2d.addEventListener('pointermove', e => {
+      const rect = canvas2d.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      if (draggingNodeIdx !== -1) {
+        const coords = editor2DToModel(mx, my, canvas2d.width, canvas2d.height);
+        profileNodes[draggingNodeIdx].z = coords.z;
+        profileNodes[draggingNodeIdx].y = coords.y;
+        const n = profileNodes[draggingNodeIdx];
+        document.getElementById('node-tooltip').textContent =
+          `Editando [${draggingNodeIdx + 1}] ${n.label} -> Z: ${n.z}, Y: ${n.y}`;
+        renderEditor2D();
+      } else {
+        const pts = profileNodes.map(n => modelToEditor2D(n.z, n.y, canvas2d.width, canvas2d.height));
+        hoveredNodeIdx = pts.findIndex(p => Math.hypot(p.x - mx, p.y - my) < 14);
+        if (hoveredNodeIdx !== -1) {
+          const n = profileNodes[hoveredNodeIdx];
+          document.getElementById('node-tooltip').textContent =
+            `Nó [${hoveredNodeIdx + 1}] ${n.label} (Z: ${n.z}, Y: ${n.y}) — Clique e arraste para remodelar`;
+        }
+        renderEditor2D();
+      }
+    });
+
+    canvas2d.addEventListener('pointerup', () => {
+      draggingNodeIdx = -1;
+      generateExport('kotlin');
+    });
+
+    // Eventos de Câmera no Viewport 3D
+    let isDragging3D = false;
+    let prev3DX = 0, prev3DY = 0;
+
+    canvas3d.addEventListener('pointerdown', e => {
+      isDragging3D = true;
+      prev3DX = e.clientX;
+      prev3DY = e.clientY;
+      canvas3d.setPointerCapture(e.pointerId);
+    });
+
+    canvas3d.addEventListener('pointermove', e => {
+      if (!isDragging3D) return;
+      const dx = e.clientX - prev3DX;
+      const dy = e.clientY - prev3DY;
+      prev3DX = e.clientX;
+      prev3DY = e.clientY;
+      state.yaw += dx * 0.65;
+      state.pitch = Math.max(-15, Math.min(65, state.pitch + dy * 0.45));
+    });
+
+    canvas3d.addEventListener('pointerup', () => { isDragging3D = false; });
+    canvas3d.addEventListener('wheel', e => {
+      e.preventDefault();
+      state.zoom = Math.max(0.65, Math.min(1.75, state.zoom - e.deltaY * 0.001));
+    }, { passive: false });
+
+    // =========================================================================
+    // 5. CONTROLES DA INTERFACE E EXPORTADOR KOTLIN / JSON
+    // =========================================================================
+    function updateConfig() {
+      state.widthScale = parseFloat(document.getElementById('inp-width').value);
+      state.suspOffset = parseFloat(document.getElementById('inp-susp').value);
+      state.wheelRadius = parseFloat(document.getElementById('inp-wheel').value);
+      state.hoodAngle = parseFloat(document.getElementById('inp-hood').value);
+      state.doorAngle = parseFloat(document.getElementById('inp-doors').value);
+      state.hasSpoiler = document.getElementById('chk-spoiler').checked;
+      state.hasUnderglow = document.getElementById('chk-underglow').checked;
+      state.hasMirrors = document.getElementById('chk-mirrors').checked;
+      state.hasWireframe = document.getElementById('chk-wireframe').checked;
+
+      state.speedKmh = parseFloat(document.getElementById('inp-obd-speed').value);
+      state.rpm = parseFloat(document.getElementById('inp-obd-rpm').value);
+      state.coolantTemp = parseFloat(document.getElementById('inp-obd-temp').value);
+      state.headlightsOn = document.getElementById('chk-headlights').checked;
+      state.brakesOn = document.getElementById('chk-brakes').checked;
+      state.hazardOn = document.getElementById('chk-hazard').checked;
+
+      document.getElementById('val-width').textContent = state.widthScale.toFixed(2) + 'x';
+      document.getElementById('val-susp').textContent = (state.suspOffset * 10) + ' mm';
+      document.getElementById('val-wheel').textContent = 'Aro ' + state.wheelRadius + '"';
+      document.getElementById('val-hood').textContent = state.hoodAngle + '°';
+      document.getElementById('val-doors').textContent = state.doorAngle + '°';
+
+      document.getElementById('val-obd-speed').textContent = state.speedKmh + ' km/h';
+      document.getElementById('val-obd-rpm').textContent = state.rpm + ' RPM';
+      document.getElementById('val-obd-temp').textContent = state.coolantTemp + ' °C';
+
+      document.getElementById('hud-speed').textContent = state.speedKmh + ' km/h';
+      document.getElementById('hud-rpm').textContent = state.rpm + ' RPM';
+      const tempEl = document.getElementById('hud-temp');
+      tempEl.textContent = state.coolantTemp + '°C';
+      tempEl.className = state.coolantTemp >= 95 ? 'text-rose-400 font-bold animate-pulse' : 'text-emerald-400';
+
+      renderEditor2D();
+    }
+
+    function setTheme(theme) {
+      state.theme = theme;
+      ['neon', 'blueprint', 'thermal', 'solid'].forEach(t => {
+        const btn = document.getElementById('btn-theme-' + t);
+        if (t === theme) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-cyan-500/20 text-cyan-300 border-cyan-400';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)]';
+        }
+      });
+    }
+
+    function toggleTurntable() {
+      state.turntable = !state.turntable;
+      const btn = document.getElementById('btn-turntable');
+      btn.textContent = state.turntable ? '🔄 Giro 360°: ON' : '⏸️ Giro 360°: OFF';
+    }
+
+    function setCameraPreset(preset) {
+      state.turntable = false;
+      document.getElementById('btn-turntable').textContent = '⏸️ Giro 360°: OFF';
+      if (preset === 'iso') { state.yaw = -35; state.pitch = 18; }
+      if (preset === 'side') { state.yaw = -90; state.pitch = 4; }
+      if (preset === 'front') { state.yaw = 0; state.pitch = 10; }
+      if (preset === 'top') { state.yaw = -90; state.pitch = 62; }
+    }
+
+    function applyPreset(name) {
+      profileNodes = JSON.parse(JSON.stringify(PRESETS[name]));
+      renderEditor2D();
+      generateExport('kotlin');
+    }
+
+    function setCarColor(neon, body) {
+      state.neonColor = neon;
+      state.bodyColor = body;
+    }
+
+    function simulateOverheat() {
+      const checked = document.getElementById('chk-overheat').checked;
+      document.getElementById('inp-obd-temp').value = checked ? 99 : 88;
+      document.getElementById('inp-hood').value = checked ? 28 : 0;
+      updateConfig();
+    }
+
+    function switchTab(tab) {
+      ['parts', 'obd', 'export'].forEach(t => {
+        const panel = document.getElementById('tab-' + t);
+        const btn = document.getElementById('tab-btn-' + t);
+        if (t === tab) {
+          panel.classList.remove('hidden');
+          panel.classList.add('flex');
+          btn.className = 'py-2 rounded-lg text-xs font-bold transition bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+        } else {
+          panel.classList.add('hidden');
+          panel.classList.remove('flex');
+          btn.className = 'py-2 rounded-lg text-xs font-bold transition text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        }
+      });
+      if (tab === 'export') generateExport('kotlin');
+    }
+
+    function generateExport(format) {
+      const { vertices, faces } = buildCarMesh();
+      const out = document.getElementById('export-output');
+      if (format === 'json') {
+        out.value = JSON.stringify({
+          model: 'Chevrolet Celta 2010 NeonCar3D',
+          config: {
+            widthScale: state.widthScale,
+            suspOffset: state.suspOffset,
+            wheelRadius: state.wheelRadius,
+            hasSpoiler: state.hasSpoiler
+          },
+          profileNodes
+        }, null, 2);
+      } else {
+        const vLines = vertices.slice(0, 28).map((v, i) =>
+          `    Vec3D(${v.x.toFixed(1)}f, ${v.y.toFixed(1)}f, ${v.z.toFixed(1)}f) // ${i}`
+        ).join(',\n');
+        out.value = `// Gerado pelo NeonCar 3D Studio (Celta 2010)\nval vertices = listOf(\n${vLines}\n)\n// Total: ${vertices.length} vértices e ${faces.length} faces 3D`;
+      }
+    }
+
+    function copyExport() {
+      const out = document.getElementById('export-output');
+      out.select();
+      document.execCommand('copy');
+      const btn = document.getElementById('btn-copy');
+      btn.textContent = '✅ Copiado com Sucesso!';
+      setTimeout(() => { btn.textContent = '📋 Copiar para Área de Transferência'; }, 2000);
+    }
+
+    // Loop de Animação 60 FPS
+    function animate() {
+      if (state.turntable && !isDragging3D) {
+        state.yaw = (state.yaw + 0.35) % 360;
+      }
+      if (state.speedKmh > 0) {
+        state.wheelSpinRad = (state.wheelSpinRad + state.speedKmh * 0.004) % (Math.PI * 2);
+        state.gridOffsetZ = (state.gridOffsetZ + state.speedKmh * 0.06) % 32;
+      }
+      render3D();
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', () => {
+      renderEditor2D();
+      render3D();
+    });
+
+    updateConfig();
+    generateExport('kotlin');
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
