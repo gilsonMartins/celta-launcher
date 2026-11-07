@@ -27,6 +27,44 @@ class MainActivity : ComponentActivity() {
 
     private val audioTestReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            val seq = intent?.getStringArrayListExtra("seq")
+            if (seq != null && seq.isNotEmpty()) {
+                AudioAlertManager.activeInstance?.playSequence(seq)
+                return
+            }
+            if (intent?.hasExtra("temp") == true) {
+                val temp = intent.getFloatExtra("temp", 90f)
+                AudioAlertManager.activeInstance?.speakTemperature(temp)
+                return
+            }
+            if (intent?.hasExtra("speed") == true) {
+                val speed = intent.getFloatExtra("speed", 60f)
+                AudioAlertManager.activeInstance?.speakSpeed(speed)
+                return
+            }
+            if (intent?.hasExtra("rpm") == true) {
+                val rpm = intent.getFloatExtra("rpm", 2500f)
+                AudioAlertManager.activeInstance?.speakRpm(rpm)
+                return
+            }
+            if (intent?.hasExtra("voltage") == true) {
+                val volt = intent.getFloatExtra("voltage", 14.2f)
+                AudioAlertManager.activeInstance?.speakVoltage(volt)
+                return
+            }
+            if (intent?.hasExtra("time") == true) {
+                AudioAlertManager.activeInstance?.speakTime()
+                return
+            }
+            if (intent?.hasExtra("report") == true) {
+                AudioAlertManager.activeInstance?.speakFullReport(1100f, 90f, 14.1f)
+                return
+            }
+            val cmd = intent?.getStringExtra("cmd")
+            if (cmd != null) {
+                AudioAlertManager.activeInstance?.speak(cmd)
+                return
+            }
             val clipName = intent?.getStringExtra("clip") ?: "test"
             val clip = JarvisClip.entries.firstOrNull { it.file.equals(clipName, ignoreCase = true) } ?: JarvisClip.TEST
             AudioAlertManager.activeInstance?.play(clip)

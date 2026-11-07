@@ -13,6 +13,12 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.Calendar
 import java.util.Locale
 
 /**
@@ -198,9 +204,9 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
     /**
      * Ativa ou desativa o modo silencioso do Jarvis.
      */
-    fun setJarvisMuted(muted: Boolean) {
+    fun setJarvisMuted(muted: Boolean, stopImmediately: Boolean = false) {
         isJarvisMuted = muted
-        if (muted) {
+        if (muted && stopImmediately) {
             stopSpeaking()
         }
     }
@@ -372,6 +378,183 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
+    private fun writeWavHeader(
+        out: OutputStream,
+        pcmDataSize: Int,
+        channels: Short = 1,
+        sampleRate: Int = 44100,
+        bitsPerSample: Short = 16
+    ) {
+        val byteRate = sampleRate * channels * bitsPerSample / 8
+        val blockAlign = (channels * bitsPerSample / 8).toShort()
+        val totalDataLen = pcmDataSize + 36
+
+        val header = ByteArray(44)
+        header[0] = 'R'.code.toByte()
+        header[1] = 'I'.code.toByte()
+        header[2] = 'F'.code.toByte()
+        header[3] = 'F'.code.toByte()
+        header[4] = (totalDataLen and 0xff).toByte()
+        header[5] = ((totalDataLen shr 8) and 0xff).toByte()
+        header[6] = ((totalDataLen shr 16) and 0xff).toByte()
+        header[7] = ((totalDataLen shr 24) and 0xff).toByte()
+        header[8] = 'W'.code.toByte()
+        header[9] = 'A'.code.toByte()
+        header[10] = 'V'.code.toByte()
+        header[11] = 'E'.code.toByte()
+        header[12] = 'f'.code.toByte()
+        header[13] = 'm'.code.toByte()
+        header[14] = 't'.code.toByte()
+        header[15] = ' '.code.toByte()
+        header[16] = 16
+        header[17] = 0
+        header[18] = 0
+        header[19] = 0
+        header[20] = 1 // PCM
+        header[21] = 0
+        header[22] = (channels.toInt() and 0xff).toByte()
+        header[23] = ((channels.toInt() shr 8) and 0xff).toByte()
+        header[24] = (sampleRate and 0xff).toByte()
+        header[25] = ((sampleRate shr 8) and 0xff).toByte()
+        header[26] = ((sampleRate shr 16) and 0xff).toByte()
+        header[27] = ((sampleRate shr 24) and 0xff).toByte()
+        header[28] = (byteRate and 0xff).toByte()
+        header[29] = ((byteRate shr 8) and 0xff).toByte()
+        header[30] = ((byteRate shr 16) and 0xff).toByte()
+        header[31] = ((byteRate shr 24) and 0xff).toByte()
+        header[32] = (blockAlign.toInt() and 0xff).toByte()
+        header[33] = ((blockAlign.toInt() shr 8) and 0xff).toByte()
+        header[34] = (bitsPerSample.toInt() and 0xff).toByte()
+        header[35] = ((bitsPerSample.toInt() shr 8) and 0xff).toByte()
+        header[36] = 'd'.code.toByte()
+        header[37] = 'a'.code.toByte()
+        header[38] = 't'.code.toByte()
+        header[39] = 'a'.code.toByte()
+        header[40] = (pcmDataSize and 0xff).toByte()
+        header[41] = ((pcmDataSize shr 8) and 0xff).toByte()
+        header[42] = ((pcmDataSize shr 16) and 0xff).toByte()
+        header[43] = ((pcmDataSize shr 24) and 0xff).toByte()
+
+        out.write(header, 0, 44)
+    }
+
+    /**
+     * Concatena os bytes PCM de múltiplos clipes WAV e reproduz como uma sentença contínua única,
+     * sem pausas nem engasgos no áudio.
+     */
+    fun playSequence(fileNames: List<String>, folder: String = "fish_jarvis") {
+        if (isJarvisMuted) {
+            Log.d(TAG, "Jarvis no modo mudo. Sequência suprimida.")
+            return
+        }
+        if (fileNames.isEmpty()) return
+        if (fileNames.size == 1) {
+            playWavFile(fileNames[0], folder)
+            return
+        }
+
+        mainHandler.post {
+            try {
+                notifyStarted()
+                player?.let {
+                    try {
+                        if (it.isPlaying) it.stop()
+                        it.release()
+                    } catch (ignored: Exception) {}
+                    player = null
+                }
+
+                val pcmStream = ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+
+                for (name in fileNames) {
+                    var inputStream: InputStream? = null
+                    try {
+                        inputStream = appContext.assets.open("$folder/$name.wav")
+                    } catch (e: Exception) {
+                        try {
+                            inputStream = appContext.assets.open("jarvis/$name.wav")
+                        } catch (e2: Exception) {
+                            Log.w(TAG, "Arquivo de áudio $name.wav não encontrado na sequência")
+                        }
+                    }
+
+                    inputStream?.use { stream ->
+                        var bytesToSkip = 44L
+                        while (bytesToSkip > 0) {
+                            val skipped = stream.skip(bytesToSkip)
+                            if (skipped <= 0) {
+                                if (stream.read() == -1) break
+                                bytesToSkip--
+                            } else {
+                                bytesToSkip -= skipped
+                            }
+                        }
+                        var bytesRead: Int
+                        while (stream.read(buffer).also { bytesRead = it } != -1) {
+                            pcmStream.write(buffer, 0, bytesRead)
+                        }
+                    }
+                }
+
+                val pcmData = pcmStream.toByteArray()
+                if (pcmData.isEmpty()) {
+                    Log.w(TAG, "Nenhum dado PCM concatenado para a sequência")
+                    notifyFinished()
+                    return@post
+                }
+
+                val cacheFile = File(appContext.cacheDir, "jarvis_sequence.wav")
+                FileOutputStream(cacheFile).use { fos ->
+                    writeWavHeader(fos, pcmData.size)
+                    fos.write(pcmData)
+                    fos.flush()
+                }
+
+                val mp = MediaPlayer()
+                player = mp
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    mp.setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    mp.setAudioStreamType(AudioManager.STREAM_MUSIC)
+                }
+
+                mp.setDataSource(cacheFile.absolutePath)
+                mp.setOnCompletionListener {
+                    try {
+                        it.release()
+                    } catch (ignored: Exception) {}
+                    if (player === it) player = null
+                    notifyFinished()
+                }
+
+                mp.setOnErrorListener { mpErr, what, extra ->
+                    Log.e(TAG, "MediaPlayer erro na sequência: what=$what, extra=$extra")
+                    try {
+                        mpErr.release()
+                    } catch (ignored: Exception) {}
+                    if (player === mpErr) player = null
+                    notifyFinished()
+                    true
+                }
+
+                mp.prepare()
+                mp.start()
+                Log.i(TAG, "Reproduzindo sequência contínua Jarvis (${fileNames.size} clipes): ${fileNames.joinToString(", ")}")
+            } catch (e: Exception) {
+                Log.e(TAG, "Falha ao reproduzir sequência contínua de áudio", e)
+                notifyFinished()
+            }
+        }
+    }
+
     /**
      * Fala livre (texto dinâmico).
      * Se TTS estiver pronto, sintetiza a fala. Se não, mapeia para o clipe neural WAV equivalente.
@@ -383,6 +566,17 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
         }
 
         val recorded = when (text.trim()) {
+            "Pois não, senhor?", "Pois não, senhor" -> "pois_nao_senhor"
+            "Confirma apagar os códigos de falha? Diga sim para confirmar ou não para cancelar." -> "confirmar_apagar_falhas"
+            "Abrindo varredura de códigos DTC." -> "abrindo_scanner_dtc"
+            "Códigos de falhas apagados com sucesso." -> "dtc_apagados_sucesso"
+            "Iniciando Google Maps." -> "abrindo_maps"
+            "Abrindo relatório de consumo de viagem." -> "abrindo_relatorio_viagem"
+            "Abrindo plano de manutenção preventiva." -> "abrindo_manutencao"
+            "Modo de voz do Jarvis reativado, senhor." -> "jarvis_reativado"
+            "Som alternado." -> "som_alternado"
+            "Jarvis no modo silencioso." -> "jarvis_silenciado"
+            "A visualização 3D do veículo não está disponível nesta versão." -> "recurso_3d_indisponivel"
             "Ação cancelada." -> "acao_cancelada"
             "Sistema iniciado. Estou à disposição." -> "boot"
             "Exibindo painel de instrumentos Cluster.", "Abrindo o painel de instrumentos." -> "abrindo_painel"
@@ -407,6 +601,8 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
             "A temperatura do motor está elevada. Verifique o sistema de arrefecimento." -> "temp_warning"
             "Velocidade indisponível." -> "velocidade_indisponivel"
             "Rotação do motor indisponível." -> "rotacao_indisponivel"
+            "Sensor de temperatura aguardando leitura da injeção." -> "temperatura_indisponivel"
+            "Aguardando leitura de tensão do alternador." -> "bateria_indisponivel"
             else -> null
         }
         if (recorded != null) {
@@ -516,6 +712,138 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
     fun greeting() = play(JarvisClip.BOOT)
     fun testJarvis() = play(JarvisClip.TEST)
 
+    /**
+     * Responde ao chamado do Jarvis ("Pois não, senhor?") usando a voz neural selecionada.
+     */
+    fun promptListening() {
+        if (isJarvisMuted) return
+        playWavFile("pois_nao_senhor", "fish_jarvis")
+    }
+
+    /**
+     * Informa a temperatura do motor concatenando os áudios neurais em sequência.
+     */
+    fun speakTemperature(temp: Float, isOverheatingCritical: Boolean = false, isOverheatingWarning: Boolean = false) {
+        if (temp <= 0f) {
+            playWavFile("temperatura_indisponivel", "fish_jarvis")
+            return
+        }
+        val numClips = NumberToSpeechHelper.convertInt(temp.toInt())
+        val sequence = when {
+            isOverheatingCritical -> listOf("atencao_critica", "temperatura_inicio") + numClips + listOf("graus")
+            isOverheatingWarning -> listOf("aviso_aquecendo", "temperatura_inicio") + numClips + listOf("graus")
+            else -> listOf("temperatura_inicio") + numClips + listOf("graus", "operando_normal")
+        }
+        playSequence(sequence)
+    }
+
+    /**
+     * Informa a velocidade do veículo em sequência neural contínua.
+     */
+    fun speakSpeed(speed: Float?) {
+        if (speed == null || speed < 0f) {
+            playWavFile("velocidade_indisponivel", "fish_jarvis")
+            return
+        }
+        val numClips = NumberToSpeechHelper.convertInt(speed.toInt())
+        playSequence(listOf("velocidade_inicio") + numClips + listOf("quilometros_hora"))
+    }
+
+    /**
+     * Informa a rotação (RPM) do motor em sequência neural contínua.
+     */
+    fun speakRpm(rpm: Float?) {
+        if (rpm == null || rpm <= 0f) {
+            playWavFile("rotacao_indisponivel", "fish_jarvis")
+            return
+        }
+        val numClips = NumberToSpeechHelper.convertInt(rpm.toInt())
+        playSequence(listOf("rotacao_inicio") + numClips + listOf("rotacoes_minuto"))
+    }
+
+    /**
+     * Informa a tensão da bateria / alternador em sequência neural contínua com casas decimais.
+     */
+    fun speakVoltage(volt: Float) {
+        if (volt <= 0f) {
+            playWavFile("bateria_indisponivel", "fish_jarvis")
+            return
+        }
+        val decClips = NumberToSpeechHelper.convertDecimal1(volt)
+        val prefix = when {
+            volt < 12.0f -> "tensao_baixa"
+            volt in 13.5f..14.6f -> "tensao_normal"
+            volt > 15.0f -> "sobretensao"
+            else -> null
+        }
+        val sequence = if (prefix != null) {
+            listOf(prefix, "bateria_inicio") + decClips + listOf("volts")
+        } else {
+            listOf("bateria_inicio") + decClips + listOf("volts")
+        }
+        playSequence(sequence)
+    }
+
+    /**
+     * Informa as horas em sequência contínua neural.
+     */
+    fun speakTime(calendar: Calendar = Calendar.getInstance()) {
+        val hour = calendar.get(Calendar.HOUR_OF_DAY)
+        val min = calendar.get(Calendar.MINUTE)
+
+        val list = mutableListOf("horario_inicio")
+        when {
+            hour == 0 && min == 0 -> {
+                list.add("meia_noite")
+                playSequence(list)
+                return
+            }
+            hour == 12 && min == 0 -> {
+                list.add("meio_dia")
+                playSequence(list)
+                return
+            }
+            hour == 0 -> list.add("meia_noite")
+            hour == 12 -> list.add("meio_dia")
+            hour == 1 -> list.add("uma_hora")
+            else -> {
+                list.addAll(NumberToSpeechHelper.convertInt(hour))
+                list.add("horas")
+            }
+        }
+
+        if (min > 0) {
+            list.add("con_e")
+            list.addAll(NumberToSpeechHelper.convertInt(min))
+            list.add("minutos")
+        }
+
+        playSequence(list)
+    }
+
+    /**
+     * Relatório geral dos sistemas do veículo com RPM, temperatura e bateria em áudio unificado.
+     */
+    fun speakFullReport(rpm: Float?, temp: Float, volt: Float) {
+        val list = mutableListOf("relatorio_inicio")
+        if (rpm != null && rpm > 0f) {
+            list.add("relatorio_motor")
+            list.addAll(NumberToSpeechHelper.convertInt(rpm.toInt()))
+            list.add("rotacoes_minuto")
+        }
+        if (temp > 0f) {
+            list.add("relatorio_temperatura")
+            list.addAll(NumberToSpeechHelper.convertInt(temp.toInt()))
+            list.add("graus")
+        }
+        if (volt > 0f) {
+            list.add("relatorio_bateria")
+            list.addAll(NumberToSpeechHelper.convertDecimal1(volt))
+            list.add("volts")
+        }
+        playSequence(list)
+    }
+
     fun release() {
         if (activeInstance === this) activeInstance = null
         mainHandler.removeCallbacks(finishRunnable)
@@ -554,6 +882,96 @@ enum class JarvisClip(val file: String, val fallbackText: String) {
     FUEL_BAD("fuel_bad", "Senhor, possível combustível adulterado."),
     ALTERNATOR("alternator", "Senhor, falha na carga do alternador."),
     DTC_CLEARED("dtc_cleared", "Códigos de falha apagados, senhor."),
-    ACTION_CANCELLED("acao_cancelada", "Ação cancelada.")
+    ACTION_CANCELLED("acao_cancelada", "Ação cancelada."),
+
+    // Áudios neurais adicionais
+    POIS_NAO_SENHOR("pois_nao_senhor", "Pois não, senhor?"),
+    CONFIRMAR_APAGAR_FALHAS("confirmar_apagar_falhas", "Confirma apagar os códigos de falha? Diga sim para confirmar ou não para cancelar."),
+    ABRINDO_SCANNER_DTC("abrindo_scanner_dtc", "Abrindo varredura de códigos DTC."),
+    DTC_APAGADOS_SUCESSO("dtc_apagados_sucesso", "Códigos de falhas apagados com sucesso."),
+    ABRINDO_MAPS("abrindo_maps", "Iniciando Google Maps."),
+    ABRINDO_RELATORIO_VIAGEM("abrindo_relatorio_viagem", "Abrindo relatório de consumo de viagem."),
+    ABRINDO_MANUTENCAO("abrindo_manutencao", "Abrindo plano de manutenção preventiva."),
+    JARVIS_REATIVADO("jarvis_reativado", "Modo de voz do Jarvis reativado, senhor."),
+    SOM_ALTERNADO("som_alternado", "Som alternado."),
+    JARVIS_SILENCIADO("jarvis_silenciado", "Jarvis no modo silencioso."),
+    RECURSO_3D_INDISPONIVEL("recurso_3d_indisponivel", "A visualização 3D do veículo não está disponível nesta versão.")
+}
+
+/**
+ * Conversor numérico para sequências de áudio em Português do Brasil.
+ */
+object NumberToSpeechHelper {
+    /**
+     * Converte um número inteiro (0 a 9999) na sequência correspondente de nomes de clipes de áudio em pt-BR.
+     */
+    fun convertInt(n: Int): List<String> {
+        if (n <= 0) return listOf("num_0")
+        val result = mutableListOf<String>()
+
+        val thousands = n / 1000
+        var rem = n % 1000
+
+        if (thousands > 0) {
+            if (thousands == 1) {
+                result.add("num_mil")
+            } else if (thousands in 2..7) {
+                result.add("num_${thousands}000")
+            }
+            if (rem > 0) {
+                if (rem < 100 || rem % 100 == 0) {
+                    result.add("con_e")
+                }
+            }
+        }
+
+        val hundreds = rem / 100
+        rem %= 100
+
+        if (hundreds > 0) {
+            if (hundreds == 1) {
+                if (rem == 0) {
+                    result.add("num_100")
+                } else {
+                    result.add("num_cento")
+                }
+            } else {
+                result.add("num_${hundreds}00")
+            }
+            if (rem > 0) {
+                result.add("con_e")
+            }
+        }
+
+        if (rem > 0) {
+            if (rem in 1..19) {
+                result.add("num_$rem")
+            } else {
+                val tens = (rem / 10) * 10
+                val units = rem % 10
+                result.add("num_$tens")
+                if (units > 0) {
+                    result.add("con_e")
+                    result.add("num_$units")
+                }
+            }
+        }
+
+        return result
+    }
+
+    /**
+     * Converte um float com 1 casa decimal (ex: 12.6, 14.2) em sequência de clipes.
+     */
+    fun convertDecimal1(value: Float): List<String> {
+        val intPart = value.toInt()
+        val decPart = kotlin.math.round((value - intPart) * 10).toInt().coerceIn(0, 9)
+        val list = convertInt(intPart).toMutableList()
+        if (decPart > 0) {
+            list.add("virgula")
+            list.add("num_$decPart")
+        }
+        return list
+    }
 }
 

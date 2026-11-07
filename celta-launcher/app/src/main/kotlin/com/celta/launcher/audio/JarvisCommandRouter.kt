@@ -115,8 +115,8 @@ class JarvisCommandRouter(
                 true
             }
             clean.contains("silenciar jarvis") || clean.contains("modo silencioso") || clean.contains("mutar jarvis") -> {
+                speakAndRespond("Jarvis no modo silencioso.")
                 audioAlertManager.setJarvisMuted(true)
-                _lastAssistantResponse.value = "Jarvis no modo silencioso."
                 true
             }
             clean.contains("ativar jarvis") || clean.contains("desmutar jarvis") || clean.contains("reativar jarvis") || clean.contains("falar jarvis") -> {
@@ -125,44 +125,19 @@ class JarvisCommandRouter(
                 true
             }
 
-            // --- 3. ROTAÇÃO 360 DO CARRO 3D ---
+            // --- 3. ROTAÇÃO 360 DO CARRO 3D (Descontinuada) ---
             parsedIntent == JarvisIntent.TURNTABLE_OFF || clean.contains("parar giro") || clean.contains("parar 360") || clean.contains("parar rotacao") || clean.contains("desligar 360") -> {
-                actionListener?.onSetTurntable(false)
-                speakAndRespond("Rotação 360 pausada.")
+                speakAndRespond("A visualização 3D do veículo não está disponível nesta versão.")
                 true
             }
             parsedIntent == JarvisIntent.TURNTABLE_ON || clean.contains("girar") || clean.contains("360") -> {
-                requestConfirmation("Confirma iniciar a rotação 360 do carro?", {
-                    actionListener?.onToggleTurntable()
-                    speakAndRespond("Modo de rotação 360 alternado.")
-                })
+                speakAndRespond("A visualização 3D do veículo não está disponível nesta versão.")
                 true
             }
 
-            // --- 4. CORES DA PINTURA DO CELTA ---
-            clean.contains("azul") -> {
-                actionListener?.onChangeCarColor("#00E5FF", "Azul Ciano")
-                speakAndRespond("Pintura azul ciano aplicada ao Celta.")
-                true
-            }
-            clean.contains("vermelho") -> {
-                actionListener?.onChangeCarColor("#FF1744", "Vermelho Sport")
-                speakAndRespond("Pintura vermelho esportivo aplicada ao Celta.")
-                true
-            }
-            clean.contains("prata") -> {
-                actionListener?.onChangeCarColor("#CFD8DC", "Prata Lunar")
-                speakAndRespond("Pintura prata lunar aplicada ao Celta.")
-                true
-            }
-            clean.contains("preto") -> {
-                actionListener?.onChangeCarColor("#1E2530", "Preto Ônix")
-                speakAndRespond("Pintura preto ônix aplicada ao Celta.")
-                true
-            }
-            clean.contains("branco") -> {
-                actionListener?.onChangeCarColor("#F8FAFC", "Branco Summit")
-                speakAndRespond("Pintura branco summit aplicada ao Celta.")
+            // --- 4. CORES DA PINTURA DO CELTA (Descontinuadas) ---
+            clean.contains("azul") || clean.contains("vermelho") || clean.contains("prata") || clean.contains("preto") || clean.contains("branco") -> {
+                speakAndRespond("A visualização 3D do veículo não está disponível nesta versão.")
                 true
             }
 
@@ -219,12 +194,22 @@ class JarvisCommandRouter(
             // --- 7. TELEMETRIA / SENSORES DO CELTA (OBD2) ---
             clean.contains("velocidade") || clean.contains("km") -> {
                 val vel = currentTelemetry.speed
-                speakAndRespond(if (vel == null) "Velocidade indisponível." else "Velocidade atual: ${vel.toInt()} quilômetros por hora.")
+                if (vel == null) {
+                    _lastAssistantResponse.value = "Velocidade indisponível."
+                } else {
+                    _lastAssistantResponse.value = "Velocidade atual: ${vel.toInt()} quilômetros por hora."
+                }
+                audioAlertManager.speakSpeed(vel)
                 true
             }
             clean.contains("rpm") || clean.contains("rotacao") -> {
                 val rpm = currentTelemetry.rpm
-                speakAndRespond(if (rpm == null) "Rotação do motor indisponível." else "Rotação do motor em ${rpm.toInt()} rotações por minuto.")
+                if (rpm == null) {
+                    _lastAssistantResponse.value = "Rotação do motor indisponível."
+                } else {
+                    _lastAssistantResponse.value = "Rotação do motor em ${rpm.toInt()} rotações por minuto."
+                }
+                audioAlertManager.speakRpm(rpm)
                 true
             }
             clean.contains("temperatura") || clean.contains("motor") -> {
@@ -292,8 +277,10 @@ class JarvisCommandRouter(
 
             // --- 10. HORÁRIO / RELÓGIO ---
             clean.contains("hora") || clean.contains("horas") || clean.contains("relogio") -> {
-                val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-                speakAndRespond("Agora são $now.")
+                val cal = java.util.Calendar.getInstance()
+                val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(cal.time)
+                _lastAssistantResponse.value = "Agora são $now."
+                audioAlertManager.speakTime(cal)
                 true
             }
 
@@ -364,19 +351,24 @@ class JarvisCommandRouter(
     private fun handleTemperatureQuery(t: VehicleTelemetry) {
         val temp = t.displayCoolant
         if (temp <= 0) {
-            speakAndRespond("Sensor de temperatura aguardando leitura da injeção.")
+            val resp = "Sensor de temperatura aguardando leitura da injeção."
+            _lastAssistantResponse.value = resp
+            audioAlertManager.speak(resp)
             return
         }
 
         when {
             t.isOverheatingCritical -> {
-                speakAndRespond("Atenção crítica! Temperatura em $temp graus. Risco iminente de superaquecimento!")
+                _lastAssistantResponse.value = "Atenção crítica! Temperatura em $temp graus. Risco iminente de superaquecimento!"
+                audioAlertManager.speakTemperature(temp.toFloat(), isOverheatingCritical = true)
             }
             t.isOverheatingWarning -> {
-                speakAndRespond("Alerta: Motor aquecendo. Temperatura em $temp graus.")
+                _lastAssistantResponse.value = "Alerta: Motor aquecendo. Temperatura em $temp graus."
+                audioAlertManager.speakTemperature(temp.toFloat(), isOverheatingWarning = true)
             }
             else -> {
-                speakAndRespond("Temperatura do motor em $temp graus, operando na faixa normal.")
+                _lastAssistantResponse.value = "Temperatura do motor em $temp graus, operando na faixa normal."
+                audioAlertManager.speakTemperature(temp.toFloat())
             }
         }
     }
@@ -410,25 +402,28 @@ class JarvisCommandRouter(
     private fun handleBatteryQuery(t: VehicleTelemetry) {
         val volt = t.displayVoltage
         if (volt <= 0f) {
-            speakAndRespond("Aguardando leitura de tensão do alternador.")
+            val resp = "Aguardando leitura de tensão do alternador."
+            _lastAssistantResponse.value = resp
+            audioAlertManager.speak(resp)
             return
         }
 
         val formatted = String.format(java.util.Locale.US, "%.1f", volt)
         when {
             volt < 12.0f -> {
-                speakAndRespond("Atenção: Tensão da bateria baixa, em $formatted volts. Verifique a carga.")
+                _lastAssistantResponse.value = "Atenção: Tensão da bateria baixa, em $formatted volts. Verifique a carga."
             }
             volt in 13.5f..14.6f -> {
-                speakAndRespond("Bateria e alternador normais, em $formatted volts.")
+                _lastAssistantResponse.value = "Bateria e alternador normais, em $formatted volts."
             }
             volt > 15.0f -> {
-                speakAndRespond("Aviso: Sobretensão no alternador, em $formatted volts.")
+                _lastAssistantResponse.value = "Aviso: Sobretensão no alternador, em $formatted volts."
             }
             else -> {
-                speakAndRespond("Tensão da bateria em $formatted volts.")
+                _lastAssistantResponse.value = "Tensão da bateria em $formatted volts."
             }
         }
+        audioAlertManager.speakVoltage(volt)
     }
 
     private fun handleFuelQuery(t: VehicleTelemetry) {
@@ -441,7 +436,8 @@ class JarvisCommandRouter(
         val temp = t.displayCoolant
         val volt = String.format(java.util.Locale.US, "%.1f", t.displayVoltage)
         val rpm = t.displayRpm
-        speakAndRespond("Relatório dos sistemas: Motor a $rpm RPM, temperatura $temp graus, bateria em $volt volts.")
+        _lastAssistantResponse.value = "Relatório dos sistemas: Motor a $rpm RPM, temperatura $temp graus, bateria em $volt volts."
+        audioAlertManager.speakFullReport(t.rpm, temp.toFloat(), t.displayVoltage)
     }
 
     private fun launchApp(packageName: String) {

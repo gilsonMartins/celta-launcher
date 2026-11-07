@@ -21,6 +21,7 @@ extracted_apks/
 tools/Amagine3D/
 tools/*.zip
 tools/jarvis-voice/models/*.onnx
+tools/jarvis-voice/*.py
 
 # Node & Web temporários
 node_modules/

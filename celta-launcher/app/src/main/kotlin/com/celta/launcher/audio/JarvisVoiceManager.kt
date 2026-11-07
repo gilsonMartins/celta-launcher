@@ -256,7 +256,7 @@ class JarvisVoiceManager(
         }
 
         if (withVoicePrompt) {
-            audioAlertManager.speak("Pois não, senhor?")
+            audioAlertManager.promptListening()
         }
 
         // Agenda fechamento automático caso o usuário não fale nada
@@ -285,8 +285,8 @@ class JarvisVoiceManager(
         hypothesis?.let {
             val text = parseJsonText(it, "partial").lowercase().trim()
             if (text.isNotBlank() && text != "[unk]") {
-                // Exibe no HUD se estiver aguardando comando, chamando jarvis ou falando comando conhecido
-                if (isAwaitingCommand || text.contains("jarvis") || commandRouter.isKnownCommand(text)) {
+                // A interface só acompanha fala após ativação explícita.
+                if (isAwaitingCommand && System.currentTimeMillis() <= commandWindowExpiry) {
                     _lastRecognizedText.value = text
                     _showVisualFeedback.value = true
                 }
@@ -357,7 +357,6 @@ class JarvisVoiceManager(
      */
     private fun handleRecognizedUtterance(rawText: String) {
         val clean = normalizeSpeech(rawText)
-        Log.i(TAG, "Frase capturada: '$clean' | AguardandoComando: $isAwaitingCommand | Falando: ${audioAlertManager.isSpeaking}")
 
         // Se o Jarvis está falando ou no buffer de silêncio, ignora sumariamente (anti-eco)
         if (audioAlertManager.isSpeaking || System.currentTimeMillis() < silenceUntilTimestamp) {
@@ -375,8 +374,9 @@ class JarvisVoiceManager(
         }
 
         // CENÁRIO 1: O usuário chamou "Jarvis" ou "Ei Jarvis"
-        if (clean.contains("jarvis")) {
-            val commandPart = clean.replace("jarvis", "").trim().removePrefix("ei ").trim()
+        val wakeWord = Regex("\\bjarvis\\b").find(clean)
+        if (wakeWord != null) {
+            val commandPart = clean.substring(wakeWord.range.last + 1).trim()
             if (commandPart.isBlank() || commandPart == "ei" || commandPart.length < 2) {
                 Log.i(TAG, "Wake-word 'Jarvis' detectada. Ativando escuta interativa.")
                 activateListeningForCommand(withVoicePrompt = true)
@@ -395,31 +395,14 @@ class JarvisVoiceManager(
             return
         }
 
-        // Permite comandos diretos somente quando há uma intenção explícita.
-        // Palavras genéricas isoladas ("para", "motor", "modo") continuam sendo ignoradas.
-        if (commandRouter.hasPendingConfirmation() || isExplicitDirectCommand(clean)) {
+        // Somente respostas explícitas à confirmação em andamento passam sem nova chamada.
+        if (commandRouter.hasPendingConfirmation() &&
+            clean in setOf("sim", "nao", "confirmar", "pode fazer", "prossiga", "cancelar", "cancela")) {
             executeCommand(clean)
             return
         }
 
-        Log.d(TAG, "Descartado em silêncio (não é comando automotivo): '$clean'")
-    }
-
-    private fun isExplicitDirectCommand(text: String): Boolean {
-        val strongPhrases = listOf(
-            "girar carro", "iniciar giro", "parar giro", "girar 360",
-            "abrir cluster", "abrir garagem", "abrir veiculo", "informacoes do veiculo", "abrir diagnostico", "abrir waze",
-            "abrir musica", "limpar falhas", "zerar viagem", "resetar viagem",
-            "aumentar volume", "diminuir volume", "pausar musica", "tocar musica",
-            "proxima faixa", "faixa anterior", "temperatura do motor",
-            "tensao da bateria", "voltagem da bateria", "velocidade atual",
-            "status do carro", "mudar cor", "pintura"
-        )
-        val safeQueries = setOf(
-            "temperatura", "temperatura do motor", "bateria", "tensao", "voltagem",
-            "velocidade", "velocidade atual", "rpm", "rotacao", "consumo", "status"
-        )
-        return text in safeQueries || strongPhrases.any { text.contains(it) }
+        Log.d(TAG, "Fala ignorada: assistente não foi chamado.")
     }
 
     private fun executeCommand(commandText: String) {
@@ -466,6 +449,7 @@ class JarvisVoiceManager(
     fun simulateVoiceCommand(commandText: String) {
         Log.i(TAG, "Simulação de comando de voz: $commandText")
         isAwaitingCommand = true
+        commandWindowExpiry = System.currentTimeMillis() + 8000L
         handleRecognizedUtterance(commandText)
     }
 }
