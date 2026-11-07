@@ -24,7 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.celta.launcher.data.TelemetrySourceMode
+import com.celta.launcher.domain.TelemetrySourceMode
 import com.celta.launcher.ui.main.AppScreenTab
 
 @Composable
@@ -34,6 +34,7 @@ fun LauncherDock(
     currentMode: TelemetrySourceMode,
     onToggleMode: () -> Unit,
     onOpenVoice: () -> Unit = {},
+    onAppUnavailable: () -> Unit = {},
     accentColor: Color = Color(0xFF00E5FF),
     modifier: Modifier = Modifier
 ) {
@@ -65,7 +66,7 @@ fun LauncherDock(
                 AppLauncherButton(
                     label = "Waze",
                     iconEmoji = "📍",
-                    onClick = { launchApp(context, "com.waze", "geo:0,0?q=") }
+                    onClick = { launchApp(context, "com.waze", "geo:0,0?q=", onAppUnavailable) }
                 )
                 AppLauncherButton(
                     label = "Música",
@@ -178,7 +179,12 @@ private fun AppLauncherButton(
     }
 }
 
-private fun launchApp(context: Context, packageName: String, fallbackUri: String?) {
+private fun launchApp(
+    context: Context,
+    packageName: String,
+    fallbackUri: String?,
+    onAppUnavailable: () -> Unit
+) {
     val pm = context.packageManager
     val launchIntent = pm.getLaunchIntentForPackage(packageName)
     if (launchIntent != null) {
@@ -188,9 +194,9 @@ private fun launchApp(context: Context, packageName: String, fallbackUri: String
         if (geoIntent.resolveActivity(pm) != null) {
             context.startActivity(geoIntent)
         } else {
-            com.celta.launcher.audio.AudioAlertManager.activeInstance?.play(com.celta.launcher.audio.JarvisClip.APP_UNAVAILABLE)
+            onAppUnavailable()
         }
     } else {
-        com.celta.launcher.audio.AudioAlertManager.activeInstance?.play(com.celta.launcher.audio.JarvisClip.APP_UNAVAILABLE)
+        onAppUnavailable()
     }
 }

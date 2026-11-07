@@ -43,6 +43,11 @@ kotlin {
   jvmToolchain(17)
 }
 
+composeCompiler {
+  // Modelos de domínio (Kotlin puro) declarados estáveis sem importar androidx no domain
+  stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability.conf"))
+}
+
 dependencies {
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
@@ -71,12 +76,20 @@ dependencies {
   // Local tests: jUnit, coroutines, Android runner
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.mockk)
+  testImplementation(libs.turbine)
+  testImplementation(libs.koin.test)
+  testImplementation("org.json:json:20240303")
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.androidx.test.espresso.core)
+
+  // DI (Koin)
+  implementation(libs.koin.android)
+  implementation(libs.koin.androidx.compose)
 
   // Navigation
   implementation(libs.androidx.navigation3.ui)

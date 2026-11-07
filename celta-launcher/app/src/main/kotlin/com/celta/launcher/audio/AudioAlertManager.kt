@@ -47,10 +47,6 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
     companion object {
         const val JARVIS_PITCH = 1.0f
         const val JARVIS_SPEECH_RATE = 0.97f
-
-        @Volatile
-        var activeInstance: AudioAlertManager? = null
-            internal set
     }
 
     private val TAG = "JarvisVoice"
@@ -86,7 +82,6 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     init {
-        activeInstance = this
         // Verifica se o dispositivo possui serviço de TTS registrado
         val hasTts = isTtsEngineAvailable()
         if (hasTts) {
@@ -845,7 +840,6 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun release() {
-        if (activeInstance === this) activeInstance = null
         mainHandler.removeCallbacks(finishRunnable)
         isSpeaking = false
         duckAudio(false)

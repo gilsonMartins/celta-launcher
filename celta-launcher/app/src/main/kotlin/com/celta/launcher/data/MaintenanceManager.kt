@@ -2,7 +2,9 @@ package com.celta.launcher.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.Immutable
 
+@Immutable
 data class MaintenanceItem(
     val id: String,
     val name: String,
@@ -19,6 +21,7 @@ data class MaintenanceItem(
     val isOverdue: Boolean get() = remainingKm <= 0
 }
 
+@Immutable
 data class ParkedLocation(
     val latitude: Double,
     val longitude: Double,
