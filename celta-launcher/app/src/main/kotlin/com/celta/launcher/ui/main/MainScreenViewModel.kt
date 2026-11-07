@@ -1,30 +1,44 @@
 package com.celta.launcher.ui.main
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.celta.launcher.audio.AudioAlertManager
+import com.celta.launcher.audio.JarvisActionListener
+import com.celta.launcher.audio.JarvisClip
+import com.celta.launcher.audio.JarvisCommandRouter
+import com.celta.launcher.audio.JarvisVoiceManager
 import com.celta.launcher.audio.LocalMusicPlayer
-import com.celta.launcher.data.DefaultTelemetryRepository
 import com.celta.launcher.data.MaintenanceItem
 import com.celta.launcher.data.MaintenanceManager
 import com.celta.launcher.data.ParkedLocation
-import com.celta.launcher.data.SettingsStore
-import com.celta.launcher.data.TelemetryRepository
-import com.celta.launcher.data.TelemetryConnectionState
-import com.celta.launcher.data.TelemetrySourceMode
 import com.celta.launcher.data.TripComputer
 import com.celta.launcher.data.TripData
+import com.celta.launcher.domain.SettingsRepository
+import com.celta.launcher.domain.TelemetryConnectionState
+import com.celta.launcher.domain.TelemetryRepository
+import com.celta.launcher.domain.TelemetrySourceMode
+import com.celta.launcher.domain.usecase.EvaluateTelemetryAlertsUseCase
+import com.celta.launcher.domain.usecase.ObserveTelemetryUseCase
+import com.celta.launcher.domain.usecase.SimulateTelemetryFaultUseCase
+import com.celta.launcher.domain.usecase.SimulatedFault
+import com.celta.launcher.domain.usecase.TelemetryAlert
+import com.celta.launcher.domain.usecase.ToggleTelemetrySourceUseCase
 import com.celta.launcher.model.Car3DConfiguration
 import com.celta.launcher.model.CarBodyPreset
 import com.celta.launcher.model.DtcDatabase
 import com.celta.launcher.model.DtcFault
-import com.celta.launcher.model.FuelQualityStatus
 import com.celta.launcher.model.VehicleTelemetry
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,20 +48,26 @@ enum class AppScreenTab(val label: String, val icon: String) {
     DIAGNOSTICS("DIAGNÓSTICO", "⛽")
 }
 
+/**
+ * ViewModel da tela principal. Todas as dependências chegam via Koin (Regra 04, Art. I)
+ * e dependem de abstrações de domínio ou serviços singleton (Regra 01, DIP).
+ */
+@OptIn(FlowPreview::class)
 class MainScreenViewModel(
-    application: Application
-) : AndroidViewModel(application), com.celta.launcher.audio.JarvisActionListener {
-
-    private val defaultRepo = DefaultTelemetryRepository()
-    val repository: TelemetryRepository = defaultRepo
-    private val usbSerialManager = com.celta.launcher.data.UsbSerialManager(application, defaultRepo)
-    private val audioAlertManager = AudioAlertManager(application)
-    val musicPlayer = LocalMusicPlayer(application)
-    private val commandRouter = com.celta.launcher.audio.JarvisCommandRouter(application, audioAlertManager, defaultRepo, musicPlayer)
-    val voiceManager = com.celta.launcher.audio.JarvisVoiceManager(application, commandRouter, audioAlertManager)
-    private val settingsStore = SettingsStore(application)
-    val maintenanceManager = MaintenanceManager(application)
-    val tripComputer = TripComputer(maintenanceManager)
+    private val repository: TelemetryRepository,
+    observeTelemetry: ObserveTelemetryUseCase,
+    private val toggleTelemetrySource: ToggleTelemetrySourceUseCase,
+    private val simulateFault: SimulateTelemetryFaultUseCase,
+    private val evaluateAlerts: EvaluateTelemetryAlertsUseCase,
+    private val settings: SettingsRepository,
+    private val audioAlertManager: AudioAlertManager,
+    val musicPlayer: LocalMusicPlayer,
+    private val commandRouter: JarvisCommandRouter,
+    val voiceManager: JarvisVoiceManager,
+    val maintenanceManager: MaintenanceManager,
+    val tripComputer: TripComputer,
+    private val defaultDispatcher: CoroutineDispatcher
+) : ViewModel(), JarvisActionListener {
 
     // Estado físico/3D dos atuadores do Celta (Faróis, Pisca-Alerta, Giro 360)
     private val _headlightsOn = MutableStateFlow(true)
@@ -59,32 +79,26 @@ class MainScreenViewModel(
     private val _turntableOn = MutableStateFlow(true)
     val turntableOn: StateFlow<Boolean> = _turntableOn.asStateFlow()
 
-    init {
-        commandRouter.actionListener = this
-        usbSerialManager.start()
-        voiceManager.start()
-    }
-
-    val telemetry: StateFlow<VehicleTelemetry> = repository.telemetry
+    val telemetry: StateFlow<VehicleTelemetry> = observeTelemetry()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VehicleTelemetry())
 
     val sourceMode: StateFlow<TelemetrySourceMode> = repository.sourceMode
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TelemetrySourceMode.MOCK_DEMO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), repository.sourceMode.value)
 
     val connectionState: StateFlow<TelemetryConnectionState> = repository.connectionState
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TelemetryConnectionState.DEMO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), repository.connectionState.value)
 
     val tripData: StateFlow<TripData> = tripComputer.tripData
 
     // Aba ativa do aplicativo reformulado (Cluster | Garagem 3D | Diagnóstico)
     private val _activeTab = MutableStateFlow(
-        runCatching { AppScreenTab.valueOf(settingsStore.activeTabName ?: "") }
+        runCatching { AppScreenTab.valueOf(settings.loadActiveTabName() ?: "") }
             .getOrDefault(AppScreenTab.CLUSTER)
     )
     val activeTab: StateFlow<AppScreenTab> = _activeTab.asStateFlow()
 
     // Configuração 3D do Celta sincronizada entre a Garagem 3D e o Cluster
-    private val _car3DConfig = MutableStateFlow(settingsStore.loadCar3DConfig())
+    private val _car3DConfig = MutableStateFlow(settings.loadCar3DConfig())
     val car3DConfig: StateFlow<Car3DConfiguration> = _car3DConfig.asStateFlow()
 
     // Diálogos interativos
@@ -109,73 +123,56 @@ class MainScreenViewModel(
     private val _maintenanceItems = MutableStateFlow(maintenanceManager.getMaintenanceItems())
     val maintenanceItems: StateFlow<List<MaintenanceItem>> = _maintenanceItems.asStateFlow()
 
-    private var lastAlternatorAlertTime = 0L
+    val lastAssistantResponse = commandRouter.lastAssistantResponse
+    val showVoiceVisualFeedback = voiceManager.showVisualFeedback
 
     init {
+        commandRouter.actionListener = this
+        voiceManager.start()
+
         if (maintenanceManager.lastParkedLocation == null) {
             maintenanceManager.lastParkedLocation = ParkedLocation(-3.1190, -60.0217, System.currentTimeMillis() - 7200000L)
         }
 
         // Restaura o modo de telemetria salvo (ex.: USB Serial após religar o carro)
-        settingsStore.sourceModeName
+        settings.loadSourceModeName()
             ?.let { runCatching { TelemetrySourceMode.valueOf(it) }.getOrNull() }
             ?.takeIf { it != repository.sourceMode.value }
             ?.let { repository.setSourceMode(it) }
 
-        // Persiste automaticamente qualquer mudança de configuração
-        viewModelScope.launch {
-            _car3DConfig.collect { settingsStore.saveCar3DConfig(it) }
-        }
-        viewModelScope.launch {
-            _activeTab.collect { settingsStore.activeTabName = it.name }
-        }
-        viewModelScope.launch {
-            repository.sourceMode.collect { settingsStore.sourceModeName = it.name }
-        }
+        // Persistência com debounce: sliders da garagem 3D emitem muitas vezes/s (Regra 04, Art. II)
+        _car3DConfig.drop(1).debounce(PERSIST_DEBOUNCE_MS)
+            .onEach { settings.saveCar3DConfig(it) }.launchIn(viewModelScope)
+        _activeTab.drop(1)
+            .onEach { settings.saveActiveTabName(it.name) }.launchIn(viewModelScope)
+        repository.sourceMode.drop(1)
+            .onEach { settings.saveSourceModeName(it.name) }.launchIn(viewModelScope)
 
-        viewModelScope.launch {
-            repository.connectionState.collect { state ->
-                when (state) {
-                    com.celta.launcher.data.TelemetryConnectionState.WAITING_SCANNER -> {
-                        if (repository.sourceMode.value == com.celta.launcher.data.TelemetrySourceMode.USB_SERIAL) {
-                            audioAlertManager.checkScannerWaiting()
-                        }
-                    }
-                    com.celta.launcher.data.TelemetryConnectionState.ERROR -> {
-                        if (repository.sourceMode.value == com.celta.launcher.data.TelemetrySourceMode.USB_SERIAL) {
-                            audioAlertManager.checkVehicleNoResponse()
-                        }
-                    }
-                    else -> Unit
-                }
+        repository.connectionState.onEach { state ->
+            if (repository.sourceMode.value != TelemetrySourceMode.USB_SERIAL) return@onEach
+            when (state) {
+                TelemetryConnectionState.WAITING_SCANNER -> audioAlertManager.checkScannerWaiting()
+                TelemetryConnectionState.ERROR -> audioAlertManager.checkVehicleNoResponse()
+                else -> Unit
             }
-        }
+        }.launchIn(viewModelScope)
 
-        viewModelScope.launch {
-            repository.telemetry.collect { tel ->
+        // Cálculo de trip e classificação de alertas em Dispatchers.Default (Regra 02, Art. I.1)
+        repository.telemetry
+            .onEach { tel ->
                 tripComputer.updateTelemetry(tel)
-
-                if (repository.sourceMode.value == com.celta.launcher.data.TelemetrySourceMode.USB_SERIAL) {
-                    if (tel.status in setOf("no_data", "no_response", "timeout")) {
-                        audioAlertManager.checkVehicleNoResponse()
-                    } else if (tel.hasAnyReading && !tel.hasFreshReading(maxAgeMs = 10000L)) {
-                        audioAlertManager.checkTelemetryStale()
-                    }
-                }
-
-                tel.coolant?.let { temp ->
-                    audioAlertManager.checkCoolantTempAlert(temp)
-                }
-
-                if (tel.fuelQuality == FuelQualityStatus.ADULTERATED) {
-                    audioAlertManager.checkFuelAlert(true, tel.displayLtft)
-                }
-
-                if (tel.isEngineRunning && (tel.volt ?: 12f) < 11.8f) {
-                    audioAlertManager.checkAlternatorAlert(tel.volt ?: 12f)
-                }
+                evaluateAlerts(tel, repository.sourceMode.value).forEach(::dispatchAlert)
             }
-        }
+            .flowOn(defaultDispatcher)
+            .launchIn(viewModelScope)
+    }
+
+    private fun dispatchAlert(alert: TelemetryAlert) = when (alert) {
+        TelemetryAlert.VehicleNoResponse -> audioAlertManager.checkVehicleNoResponse()
+        TelemetryAlert.TelemetryStale -> audioAlertManager.checkTelemetryStale()
+        is TelemetryAlert.Coolant -> audioAlertManager.checkCoolantTempAlert(alert.temperature)
+        is TelemetryAlert.AdulteratedFuel -> audioAlertManager.checkFuelAlert(true, alert.ltft)
+        is TelemetryAlert.AlternatorFailure -> audioAlertManager.checkAlternatorAlert(alert.voltage)
     }
 
     fun selectTab(tab: AppScreenTab) {
@@ -227,52 +224,34 @@ class MainScreenViewModel(
 
     fun clearFaults() {
         _activeFaults.value = emptyList()
-        audioAlertManager.play(com.celta.launcher.audio.JarvisClip.DTC_CLEARED)
+        audioAlertManager.play(JarvisClip.DTC_CLEARED)
     }
 
     fun resetTrip() {
         tripComputer.resetTrip()
-        audioAlertManager.play(com.celta.launcher.audio.JarvisClip.TRIP_RESET)
+        audioAlertManager.play(JarvisClip.TRIP_RESET)
     }
 
     fun resetMaintenanceItem(id: String) {
         maintenanceManager.resetMaintenance(id)
         _maintenanceItems.value = maintenanceManager.getMaintenanceItems()
-        audioAlertManager.play(com.celta.launcher.audio.JarvisClip.MAINT_UPDATED)
+        audioAlertManager.play(JarvisClip.MAINT_UPDATED)
     }
 
     fun toggleSourceMode() {
-        val next = if (sourceMode.value == TelemetrySourceMode.MOCK_DEMO) {
-            TelemetrySourceMode.USB_SERIAL
-        } else {
-            TelemetrySourceMode.MOCK_DEMO
-        }
-        repository.setSourceMode(next)
-        if (next == TelemetrySourceMode.USB_SERIAL) {
-            audioAlertManager.play(com.celta.launcher.audio.JarvisClip.MODE_USB)
-        } else {
-            audioAlertManager.play(com.celta.launcher.audio.JarvisClip.MODE_SIM)
-        }
+        val next = toggleTelemetrySource()
+        audioAlertManager.play(if (next == TelemetrySourceMode.USB_SERIAL) JarvisClip.MODE_USB else JarvisClip.MODE_SIM)
     }
 
-    fun triggerTestOverheat() {
-        defaultRepo.triggerTestOverheat()
-    }
+    fun triggerTestOverheat() = simulateFault(SimulatedFault.OVERHEAT)
 
-    fun toggleTestReverse() {
-        defaultRepo.toggleTestReverse()
-    }
+    fun toggleTestReverse() = simulateFault(SimulatedFault.REVERSE)
 
-    fun triggerTestBadFuel() {
-        defaultRepo.triggerTestBadFuel()
-    }
+    fun triggerTestBadFuel() = simulateFault(SimulatedFault.BAD_FUEL)
 
     fun testVoiceAlert() {
         audioAlertManager.testJarvis()
     }
-
-    val lastAssistantResponse = commandRouter.lastAssistantResponse
-    val showVoiceVisualFeedback = voiceManager.showVisualFeedback
 
     fun openVoiceAssistant() {
         voiceManager.openVisualAssistant()
@@ -282,91 +261,38 @@ class MainScreenViewModel(
         voiceManager.dismissVisualFeedback()
     }
 
-    fun toggleHeadlights() {
-        _headlightsOn.value = !_headlightsOn.value
-    }
+    fun toggleHeadlights() { _headlightsOn.value = !_headlightsOn.value }
+    fun setHeadlights(enabled: Boolean) { _headlightsOn.value = enabled }
+    fun toggleHazard() { _hazardOn.value = !_hazardOn.value }
+    fun setHazard(enabled: Boolean) { _hazardOn.value = enabled }
+    fun toggleTurntable() { _turntableOn.value = !_turntableOn.value }
+    fun setTurntable(enabled: Boolean) { _turntableOn.value = enabled }
 
-    fun setHeadlights(enabled: Boolean) {
-        _headlightsOn.value = enabled
-    }
-
-    fun toggleHazard() {
-        _hazardOn.value = !_hazardOn.value
-    }
-
-    fun setHazard(enabled: Boolean) {
-        _hazardOn.value = enabled
-    }
-
-    fun toggleTurntable() {
-        _turntableOn.value = !_turntableOn.value
-    }
-
-    fun setTurntable(enabled: Boolean) {
-        _turntableOn.value = enabled
+    /** Aviso sonoro quando um app do dock não está instalado (substitui o singleton estático). */
+    fun notifyAppUnavailable() {
+        audioAlertManager.play(JarvisClip.APP_UNAVAILABLE)
     }
 
     // --- Implementação da Interface JarvisActionListener ---
-    override fun onSetHeadlights(enabled: Boolean) {
-        setHeadlights(enabled)
-    }
-
-    override fun onToggleHeadlights() {
-        toggleHeadlights()
-    }
-
-    override fun onSetHazard(enabled: Boolean) {
-        setHazard(enabled)
-    }
-
-    override fun onToggleHazard() {
-        toggleHazard()
-    }
-
-    override fun onSetTurntable(enabled: Boolean) {
-        setTurntable(enabled)
-    }
-
-    override fun onToggleTurntable() {
-        toggleTurntable()
-    }
-
-    override fun onSelectTab(tab: AppScreenTab) {
-        selectTab(tab)
-    }
-
-    override fun onOpenDtcDialog() {
-        openDtcDialog()
-    }
-
-    override fun onOpenTripDialog() {
-        openTripDialog()
-    }
-
-    override fun onOpenMaintenanceDialog() {
-        openMaintenanceDialog()
-    }
-
-    override fun onClearFaults() {
-        clearFaults()
-    }
-
-    override fun onResetTrip() {
-        resetTrip()
-    }
+    override fun onSetHeadlights(enabled: Boolean) = setHeadlights(enabled)
+    override fun onToggleHeadlights() = toggleHeadlights()
+    override fun onSetHazard(enabled: Boolean) = setHazard(enabled)
+    override fun onToggleHazard() = toggleHazard()
+    override fun onSetTurntable(enabled: Boolean) = setTurntable(enabled)
+    override fun onToggleTurntable() = toggleTurntable()
+    override fun onSelectTab(tab: AppScreenTab) = selectTab(tab)
+    override fun onOpenDtcDialog() = openDtcDialog()
+    override fun onOpenTripDialog() = openTripDialog()
+    override fun onOpenMaintenanceDialog() = openMaintenanceDialog()
+    override fun onClearFaults() = clearFaults()
+    override fun onResetTrip() = resetTrip()
 
     override fun onChangeCarColor(hexColor: String, colorName: String) {
-        val parsed = runCatching { android.graphics.Color.parseColor(hexColor).toLong() and 0xFFFFFFFFL }
-            .getOrDefault(_car3DConfig.value.neonColorHex)
-        _car3DConfig.value = _car3DConfig.value.copy(
-            paintHex = hexColor,
-            neonColorHex = parsed
-        )
+        val parsed = parseArgbHex(hexColor) ?: _car3DConfig.value.neonColorHex
+        _car3DConfig.value = _car3DConfig.value.copy(paintHex = hexColor, neonColorHex = parsed)
     }
 
-    override fun onToggleSourceMode() {
-        toggleSourceMode()
-    }
+    override fun onToggleSourceMode() = toggleSourceMode()
 
     fun testVoiceCommand(cmd: String) {
         voiceManager.simulateVoiceCommand(cmd)
@@ -374,9 +300,23 @@ class MainScreenViewModel(
 
     override fun onCleared() {
         super.onCleared()
-        usbSerialManager.stop()
+        // Serviços são singletons Koin (ciclo de vida do processo); aqui só desacoplamos o VM.
+        if (commandRouter.actionListener === this) commandRouter.actionListener = null
         voiceManager.stop()
-        musicPlayer.release()
-        audioAlertManager.release()
+    }
+
+    private companion object {
+        const val PERSIST_DEBOUNCE_MS = 500L
+
+        /** "#RRGGBB" ou "#AARRGGBB" -> ARGB Long (Kotlin puro, sem android.graphics.Color). */
+        fun parseArgbHex(hex: String): Long? {
+            val raw = hex.removePrefix("#")
+            val value = raw.toLongOrNull(16) ?: return null
+            return when (raw.length) {
+                6 -> 0xFF000000L or value
+                8 -> value
+                else -> null
+            }
+        }
     }
 }

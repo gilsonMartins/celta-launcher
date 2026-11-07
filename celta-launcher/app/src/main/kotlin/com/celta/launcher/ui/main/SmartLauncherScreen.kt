@@ -36,10 +36,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import com.celta.launcher.R
-import com.celta.launcher.data.TelemetrySourceMode
+import com.celta.launcher.domain.TelemetrySourceMode
 import com.celta.launcher.audio.LocalMusicPlayer
 import com.celta.launcher.model.VehicleTelemetry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -55,7 +56,8 @@ private fun LocalMusicPanel(player: LocalMusicPlayer, compact: Boolean = false) 
     val playing by player.isPlaying.collectAsState()
     val bluetooth by player.bluetoothOutput.collectAsState()
     val current = tracks.getOrNull(index)
-    LaunchedEffect(Unit) { player.refresh() }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { player.refreshAsync() }
     Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
         Text(current?.title ?: "Música local", color = Color.White,
             fontSize = if (compact) 17.sp else 22.sp, fontWeight = FontWeight.Bold,
@@ -72,7 +74,7 @@ private fun LocalMusicPanel(player: LocalMusicPlayer, compact: Boolean = false) 
                 Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproduzir")
             }
             IconButton(onClick = player::next) { Icon(Icons.Rounded.SkipNext, "Próxima", tint = Color.White) }
-            IconButton(onClick = player::refresh) { Icon(Icons.Rounded.Refresh, "Atualizar", tint = Mint) }
+            IconButton(onClick = { scope.launch { player.refreshAsync() } }) { Icon(Icons.Rounded.Refresh, "Atualizar", tint = Mint) }
         }
     }
 }

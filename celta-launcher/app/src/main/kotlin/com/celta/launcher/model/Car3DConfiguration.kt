@@ -1,7 +1,5 @@
-package com.celta.launcher.model
+﻿package com.celta.launcher.model
 
-import androidx.compose.ui.graphics.Color
-import com.celta.launcher.ui.components.NeonViewTheme
 
 data class ProfileNode2D(
     val id: String,
@@ -9,6 +7,13 @@ data class ProfileNode2D(
     val z: Float,
     val y: Float
 )
+
+enum class NeonViewTheme(val label: String) {
+    NEON("NEON"),
+    BLUEPRINT("CAD"),
+    THERMAL("TERM"),
+    SOLID("SÓLIDO")
+}
 
 enum class CarBodyPreset(val label: String) {
     STOCK_2010("Original 2010"),
@@ -35,8 +40,6 @@ data class Car3DConfiguration(
     val neonColorHex: Long = 0xFF00E5FF,
     val bodyColorHex: Long = 0xFF182234
 ) {
-    val neonColor: Color get() = Color(neonColorHex)
-    val bodyColor: Color get() = Color(bodyColorHex)
 
     companion object {
         fun getPresetNodes(preset: CarBodyPreset): List<ProfileNode2D> = emptyList()

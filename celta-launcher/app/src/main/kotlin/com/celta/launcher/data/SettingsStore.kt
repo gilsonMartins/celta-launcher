@@ -1,29 +1,41 @@
-package com.celta.launcher.data
+﻿package com.celta.launcher.data
 
 import android.content.Context
 import android.content.SharedPreferences
 import com.celta.launcher.model.Car3DConfiguration
 import com.celta.launcher.model.CarBodyPreset
-import com.celta.launcher.ui.components.NeonViewTheme
+import com.celta.launcher.model.NeonViewTheme
+import com.celta.launcher.domain.SettingsRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
 /**
  * Persiste as configurações do app (aba ativa, modo da telemetria e visual 3D)
  * para que sobrevivam a desligamentos do carro / reinício do aplicativo.
  */
-class SettingsStore(context: Context) {
+class SettingsStore(
+    context: Context,
+    private val ioDispatcher: CoroutineDispatcher
+) : SettingsRepository {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("celta_settings_prefs", Context.MODE_PRIVATE)
 
-    var activeTabName: String?
-        get() = prefs.getString("active_tab", null)
-        set(value) = prefs.edit().putString("active_tab", value).apply()
+    override fun loadActiveTabName(): String? = prefs.getString("active_tab", null)
 
-    var sourceModeName: String?
-        get() = prefs.getString("source_mode", null)
-        set(value) = prefs.edit().putString("source_mode", value).apply()
+    override fun loadSourceModeName(): String? = prefs.getString("source_mode", null)
 
-    fun saveCar3DConfig(c: Car3DConfiguration) {
+    // Escritas em Dispatchers.IO (Regra 02, Art. I.2)
+    override suspend fun saveActiveTabName(name: String) = withContext(ioDispatcher) {
+        prefs.edit().putString("active_tab", name).apply()
+    }
+
+    override suspend fun saveSourceModeName(name: String) = withContext(ioDispatcher) {
+        prefs.edit().putString("source_mode", name).apply()
+    }
+
+    override suspend fun saveCar3DConfig(config: Car3DConfiguration) = withContext(ioDispatcher) {
+        val c = config
         prefs.edit()
             .putString("c3d_preset", c.preset.name)
             .putString("c3d_paint", c.paintHex)
@@ -42,9 +54,10 @@ class SettingsStore(context: Context) {
             .putLong("c3d_neon", c.neonColorHex)
             .putLong("c3d_body", c.bodyColorHex)
             .apply()
+        Unit
     }
 
-    fun loadCar3DConfig(): Car3DConfiguration {
+    override fun loadCar3DConfig(): Car3DConfiguration {
         val d = Car3DConfiguration()
         if (!prefs.contains("c3d_preset")) return d
         val preset = runCatching { CarBodyPreset.valueOf(prefs.getString("c3d_preset", "")!!) }

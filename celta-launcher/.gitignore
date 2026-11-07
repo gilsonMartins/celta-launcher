@@ -13,3 +13,12 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Regras Constitucionais & Auditoria (locais do projeto, ignorados no Git)
+00-constituicao-revisao.md
+01-arquitetura-solid.md
+02-hardware-coroutines.md
+03-compose-automotivo.md
+04-koin-persistencia.md
+05-testes-unitarios.md
+AUDITORIA_CONSTITUCIONAL.md

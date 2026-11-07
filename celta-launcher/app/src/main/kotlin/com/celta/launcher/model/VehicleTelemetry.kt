@@ -1,12 +1,12 @@
-package com.celta.launcher.model
+﻿package com.celta.launcher.model
 
-import androidx.compose.ui.graphics.Color
 
-enum class FuelQualityStatus(val label: String, val description: String, val color: Color) {
-    EXCELLENT("QUALIDADE BOA", "Mistura ideal (LTFT < 6%)", Color(0xFF00E676)),
-    ACCEPTABLE("QUALIDADE MÉDIA", "Correção moderada (LTFT 6-12%)", Color(0xFFFFD600)),
-    SUSPICIOUS("SUSPEITA", "Alto teor de álcool/solvente (LTFT 12-18%)", Color(0xFFFF9100)),
-    ADULTERATED("GASOLINA ADULTERADA", "Mistura muito pobre (LTFT > 18%)", Color(0xFFFF1744))
+/** Domínio puro: a cor de exibição é mapeada na camada de apresentação (ui.theme.color). */
+enum class FuelQualityStatus(val label: String, val description: String) {
+    EXCELLENT("QUALIDADE BOA", "Mistura ideal (LTFT < 6%)"),
+    ACCEPTABLE("QUALIDADE MÉDIA", "Correção moderada (LTFT 6-12%)"),
+    SUSPICIOUS("SUSPEITA", "Alto teor de álcool/solvente (LTFT 12-18%)"),
+    ADULTERATED("GASOLINA ADULTERADA", "Mistura muito pobre (LTFT > 18%)")
 }
 
 data class VehicleTelemetry(
@@ -48,7 +48,7 @@ data class VehicleTelemetry(
 
     // Classificação da Qualidade do Combustível
     val fuelQuality: FuelQualityStatus get() {
-        val corr = Math.abs(displayLtft)
+        val corr = kotlin.math.abs(displayLtft)
         return when {
             corr < 6.0f -> FuelQualityStatus.EXCELLENT
             corr < 12.0f -> FuelQualityStatus.ACCEPTABLE
@@ -59,7 +59,7 @@ data class VehicleTelemetry(
 
     // Porcentagem aproximada de saúde da gasolina (100% = pura, caindo com adulteração)
     val fuelHealthPercent: Int get() {
-        val corr = Math.abs(displayLtft)
+        val corr = kotlin.math.abs(displayLtft)
         return (100 - (corr * 3.5f).toInt()).coerceIn(10, 100)
     }
 

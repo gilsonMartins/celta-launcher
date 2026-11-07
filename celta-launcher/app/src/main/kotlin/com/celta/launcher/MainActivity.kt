@@ -22,52 +22,55 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.celta.launcher.audio.AudioAlertManager
 import com.celta.launcher.audio.JarvisClip
 import com.celta.launcher.ui.theme.CeltaLauncherTheme
+import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
+
+    private val audioAlertManager: AudioAlertManager by inject()
 
     private val audioTestReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val seq = intent?.getStringArrayListExtra("seq")
             if (seq != null && seq.isNotEmpty()) {
-                AudioAlertManager.activeInstance?.playSequence(seq)
+                audioAlertManager.playSequence(seq)
                 return
             }
             if (intent?.hasExtra("temp") == true) {
                 val temp = intent.getFloatExtra("temp", 90f)
-                AudioAlertManager.activeInstance?.speakTemperature(temp)
+                audioAlertManager.speakTemperature(temp)
                 return
             }
             if (intent?.hasExtra("speed") == true) {
                 val speed = intent.getFloatExtra("speed", 60f)
-                AudioAlertManager.activeInstance?.speakSpeed(speed)
+                audioAlertManager.speakSpeed(speed)
                 return
             }
             if (intent?.hasExtra("rpm") == true) {
                 val rpm = intent.getFloatExtra("rpm", 2500f)
-                AudioAlertManager.activeInstance?.speakRpm(rpm)
+                audioAlertManager.speakRpm(rpm)
                 return
             }
             if (intent?.hasExtra("voltage") == true) {
                 val volt = intent.getFloatExtra("voltage", 14.2f)
-                AudioAlertManager.activeInstance?.speakVoltage(volt)
+                audioAlertManager.speakVoltage(volt)
                 return
             }
             if (intent?.hasExtra("time") == true) {
-                AudioAlertManager.activeInstance?.speakTime()
+                audioAlertManager.speakTime()
                 return
             }
             if (intent?.hasExtra("report") == true) {
-                AudioAlertManager.activeInstance?.speakFullReport(1100f, 90f, 14.1f)
+                audioAlertManager.speakFullReport(1100f, 90f, 14.1f)
                 return
             }
             val cmd = intent?.getStringExtra("cmd")
             if (cmd != null) {
-                AudioAlertManager.activeInstance?.speak(cmd)
+                audioAlertManager.speak(cmd)
                 return
             }
             val clipName = intent?.getStringExtra("clip") ?: "test"
             val clip = JarvisClip.entries.firstOrNull { it.file.equals(clipName, ignoreCase = true) } ?: JarvisClip.TEST
-            AudioAlertManager.activeInstance?.play(clip)
+            audioAlertManager.play(clip)
         }
     }
 

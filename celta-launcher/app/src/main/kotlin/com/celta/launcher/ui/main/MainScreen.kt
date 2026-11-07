@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
@@ -32,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import com.celta.launcher.model.FuelQualityStatus
 import com.celta.launcher.ui.components.CeltaFront2DView
@@ -47,15 +47,21 @@ import com.celta.launcher.ui.dialogs.JarvisVoiceDialog
 import com.celta.launcher.ui.dialogs.MaintenanceDialog
 import com.celta.launcher.ui.dialogs.TripEconomyDialog
 import com.celta.launcher.audio.VoiceAssistantState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import org.koin.androidx.compose.koinViewModel
+
+/** Estado de UI imutável do diálogo de manutenção (Regra 03, Art. I.1). */
+@Immutable
+data class MaintenanceSummaryUiState(
+    val odometerKm: Int,
+    val fuelPricePerLiter: Float,
+    val parkedLocation: com.celta.launcher.data.ParkedLocation?
+)
 
 @Composable
 fun MainScreen(
     onItemClick: ((NavKey) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    viewModel: MainScreenViewModel = viewModel()
+    viewModel: MainScreenViewModel = koinViewModel()
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -87,8 +93,6 @@ fun MainScreen(
     val turntableOn by viewModel.turntableOn.collectAsStateWithLifecycle()
     val activeFaults by viewModel.activeFaults.collectAsStateWithLifecycle()
     val maintenanceItems by viewModel.maintenanceItems.collectAsStateWithLifecycle()
-
-    val currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
     // 1. Diálogos Interativos (Modais)
     if (showDtc) {

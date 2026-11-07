@@ -6,8 +6,10 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +47,8 @@ class JarvisVoiceManager(
     private val context: Context,
     val commandRouter: JarvisCommandRouter,
     private val audioAlertManager: AudioAlertManager,
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : RecognitionListener {
 
     private val TAG = "JarvisVoiceManager"
@@ -162,7 +165,7 @@ class JarvisVoiceManager(
     }
 
     private fun initVoskModel() {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             try {
                 // 1. Tenta carregar primeiro do storage externo se os arquivos já foram copiados
                 val externalModelDir = File(context.getExternalFilesDir(null), "model")

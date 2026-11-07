@@ -1,4 +1,4 @@
-package com.celta.launcher.ui.components
+﻿package com.celta.launcher.ui.components
 
 import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
@@ -33,12 +33,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.celta.launcher.model.Car3DConfiguration
 import com.celta.launcher.model.VehicleTelemetry
 
-enum class NeonViewTheme(val label: String) {
-    NEON("NEON"),
-    BLUEPRINT("CAD"),
-    THERMAL("TERM"),
-    SOLID("SÓLIDO")
-}
+/** Mantido por compatibilidade: o enum vive no domínio (model). */
+typealias NeonViewTheme = com.celta.launcher.model.NeonViewTheme
 
 class CarWebGLBridge(
     private val onUpdateConfig: ((Car3DConfiguration) -> Unit)?,

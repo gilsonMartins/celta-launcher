@@ -93,23 +93,39 @@ fun RearCameraScreen(modifier: Modifier = Modifier) {
 }
 
 @SuppressLint("MissingPermission")
-@Composable
-private fun CameraPreview(onError: (String) -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val manager = remember { context.getSystemService(Context.CAMERA_SERVICE) as CameraManager }
-    val thread = remember { HandlerThread("RearCamera").apply { start() } }
-    val handler = remember { Handler(thread.looper) }
-    var device by remember { mutableStateOf<CameraDevice?>(null) }
-    var session by remember { mutableStateOf<CameraCaptureSession?>(null) }
+private class RearCameraSessionController(
+    context: Context,
+    private val onError: (String) -> Unit
+) {
+    private val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+    private var thread: HandlerThread? = null
+    private var handler: Handler? = null
+    private var device: CameraDevice? = null
+    private var session: CameraCaptureSession? = null
 
-    fun close() {
+    fun start() {
+        if (thread != null) return
+        val t = HandlerThread("RearCamera").apply { start() }
+        thread = t
+        handler = Handler(t.looper)
+    }
+
+    fun closeCamera() {
         runCatching { session?.close() }
         runCatching { device?.close() }
         session = null
         device = null
     }
 
+    fun release() {
+        closeCamera()
+        thread?.quitSafely()
+        thread = null
+        handler = null
+    }
+
     fun open(texture: SurfaceTexture) {
+        val h = handler ?: return
         val id = pickCameraId(manager)
         if (id == null) {
             onError("Nenhuma câmera encontrada")
@@ -135,14 +151,14 @@ private fun CameraPreview(onError: (String) -> Unit, modifier: Modifier = Modifi
                         object : CameraCaptureSession.StateCallback() {
                             override fun onConfigured(s: CameraCaptureSession) {
                                 session = s
-                                runCatching { s.setRepeatingRequest(request.build(), null, handler) }
+                                runCatching { s.setRepeatingRequest(request.build(), null, h) }
                             }
 
                             override fun onConfigureFailed(s: CameraCaptureSession) {
                                 onError("Falha ao configurar a câmera")
                             }
                         },
-                        handler
+                        h
                     )
                 }
 
@@ -155,15 +171,19 @@ private fun CameraPreview(onError: (String) -> Unit, modifier: Modifier = Modifi
                     camera.close()
                     onError("Erro na câmera ($code)")
                 }
-            }, handler)
+            }, h)
         }.onFailure { onError("Não foi possível abrir a câmera") }
     }
+}
 
-    DisposableEffect(Unit) {
-        onDispose {
-            close()
-            thread.quitSafely()
-        }
+@Composable
+private fun CameraPreview(onError: (String) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val controller = remember(context) { RearCameraSessionController(context, onError) }
+
+    DisposableEffect(controller) {
+        controller.start()
+        onDispose { controller.release() }
     }
 
     AndroidView(
@@ -171,10 +191,10 @@ private fun CameraPreview(onError: (String) -> Unit, modifier: Modifier = Modifi
         factory = { ctx ->
             TextureView(ctx).apply {
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = open(st)
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = controller.open(st)
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                        close()
+                        controller.closeCamera()
                         return true
                     }
                     override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit

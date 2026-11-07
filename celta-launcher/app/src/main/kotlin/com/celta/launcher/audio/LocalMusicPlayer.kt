@@ -7,13 +7,23 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.provider.MediaStore
 import android.util.Log
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
+@Immutable
 data class LocalTrack(val id: Long, val title: String, val artist: String, val uri: android.net.Uri)
 
-class LocalMusicPlayer(context: Context) {
+@Stable
+class LocalMusicPlayer(
+    context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
     private val appContext = context.applicationContext
     private val _tracks = MutableStateFlow<List<LocalTrack>>(emptyList())
     val tracks: StateFlow<List<LocalTrack>> = _tracks.asStateFlow()
@@ -26,6 +36,10 @@ class LocalMusicPlayer(context: Context) {
 
     private var player: MediaPlayer? = null
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    suspend fun refreshAsync() = withContext(ioDispatcher) {
+        refresh()
+    }
 
     fun refresh() {
         refreshBluetoothRoute()

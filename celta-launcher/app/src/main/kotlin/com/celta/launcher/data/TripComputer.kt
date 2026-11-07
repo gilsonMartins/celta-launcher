@@ -1,10 +1,12 @@
 package com.celta.launcher.data
 
+import androidx.compose.runtime.Immutable
 import com.celta.launcher.model.VehicleTelemetry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+@Immutable
 data class TripData(
     val distanceKm: Float = 0f,
     val fuelConsumedLiters: Float = 0f,
