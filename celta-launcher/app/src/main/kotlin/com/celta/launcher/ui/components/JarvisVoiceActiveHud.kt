@@ -216,7 +216,7 @@ fun JarvisVoiceActiveHud(
                 val speechDisplayText = if (lastHeardText.isNotBlank()) {
                     "“$lastHeardText”"
                 } else {
-                    "Estou ouvindo... Diga 'Acender faróis', 'Temperatura', 'Abrir Waze'..."
+                    "Estou ouvindo... Diga 'Temperatura', 'Bateria', 'Abrir Waze'..."
                 }
 
                 Box(
@@ -267,9 +267,6 @@ fun JarvisVoiceActiveHud(
 
                 // Linha de Pílulas de Comandos Rápidos
                 val quickPills = listOf(
-                    "💡 Faróis" to "acender faróis",
-                    "🌑 Apagar" to "apagar faróis",
-                    "⚠️ Pisca-Alerta" to "pisca alerta",
                     "🔄 Giro 360°" to "girar carro",
                     "🌡️ Temperatura" to "temperatura",
                     "🔋 Bateria" to "bateria",

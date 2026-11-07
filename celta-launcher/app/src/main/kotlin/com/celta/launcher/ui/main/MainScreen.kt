@@ -20,6 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,6 +57,17 @@ fun MainScreen(
     modifier: Modifier = Modifier,
     viewModel: MainScreenViewModel = viewModel()
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME &&
+                viewModel.voiceState.value == VoiceAssistantState.PERMISSION_REQUIRED) {
+                viewModel.voiceManager.start()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
     val sourceMode by viewModel.sourceMode.collectAsStateWithLifecycle()
     val tripData by viewModel.tripData.collectAsStateWithLifecycle()
@@ -112,230 +127,44 @@ fun MainScreen(
         )
     }
 
-    // 2. Estrutura Principal Dividida em 3 Telas (Cluster | Garagem 3D | Diagnóstico)
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFF090B0E))
-            .safeDrawingPadding()
-            .padding(top = 8.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 18.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Barra de Topo
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "CELTA CLUSTER",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White,
-                        letterSpacing = 1.4.sp,
-                        // Toque simula a ré engatada (modo demonstração)
-                        modifier = Modifier.clickable { viewModel.toggleTestReverse() }
-                    )
-                    Text(
-                        text = "  •  ${activeTab.label}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = car3DConfig.neonColor
-                    )
-                    Spacer(modifier = Modifier.padding(start = 10.dp))
-                    // Badge Interativo do Jarvis Voice Assistant
-                    val voiceColor = when (voiceState) {
-                        VoiceAssistantState.LISTENING -> Color(0xFF00E5FF)
-                        VoiceAssistantState.PROCESSING -> Color(0xFFFFD600)
-                        VoiceAssistantState.PERMISSION_REQUIRED, VoiceAssistantState.ERROR -> Color(0xFFFF5252)
-                        else -> Color.Gray
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .background(Color(0x2200E5FF), RoundedCornerShape(6.dp))
-                            .clickable { viewModel.openVoiceAssistant() }
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    ) {
-                        Text(text = "🎙️", fontSize = 11.sp)
-                        Spacer(modifier = Modifier.padding(start = 4.dp))
-                        Text(
-                            text = if (lastVoiceText.isNotBlank()) "\"$lastVoiceText\"" else "JARVIS",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = voiceColor
-                        )
-                    }
-                }
-
-                // Alertas Prioritários
-                AnimatedVisibility(
-                    visible = telemetry.isOverheatingCritical || telemetry.isOverheatingWarning || telemetry.fuelQuality == FuelQualityStatus.ADULTERATED,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    val alertText = when {
-                        telemetry.isOverheatingCritical -> "🚨 PERIGO: MOTOR 98°C - PARAR O CARRO"
-                        telemetry.isOverheatingWarning -> "⚠️ AVISO: MOTOR AQUECENDO (95°C)"
-                        telemetry.fuelQuality == FuelQualityStatus.ADULTERATED -> "⛽ ALERTA: GASOLINA ADULTERADA DETECTADA"
-                        else -> ""
-                    }
-                    val alertBg = if (telemetry.isOverheatingCritical || telemetry.fuelQuality == FuelQualityStatus.ADULTERATED) Color(0x33FF1744) else Color(0x33FF9100)
-                    val alertColor = if (telemetry.isOverheatingCritical || telemetry.fuelQuality == FuelQualityStatus.ADULTERATED) Color(0xFFFF1744) else Color(0xFFFF9100)
-
-                    Text(
-                        text = alertText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = alertColor,
-                        modifier = Modifier
-                            .background(alertBg, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = String.format("R$ %.2f", tripData.costReais),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF00E676),
-                        modifier = Modifier
-                            .background(Color(0x2200E676), RoundedCornerShape(6.dp))
-                            .clickable { viewModel.openTripDialog() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                    Spacer(modifier = Modifier.padding(start = 10.dp))
-                    Text(
-                        text = currentTime,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = Color.White
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Conteúdo Central da Aba Ativa
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                when (activeTab) {
-                    // TELA 1: CLUSTER REORGANIZADO
-                    // 1) Esquerda: RPM compacto + TPS
-                    // 2) Centro (Grande Destaque): Carro 3D WebGL PBR com lataria completa sincronizado com a Garagem
-                    // 3) Direita: Velocímetro no topo + Grade 2x2 minimalista de sensores logo abaixo
-                    AppScreenTab.CLUSTER -> {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // 1. Esquerda: RPM Menor + Acelerador
-                            TachometerGauge(
-                                rpm = telemetry.rpm ?: 0f,
-                                throttlePercent = telemetry.displayThrottle,
-                                maxRpm = 7000f,
-                                modifier = Modifier.weight(0.56f)
-                            )
-
-                            // 2. Centro: Carro Celta 2010 (Vista Frontal 2D Vetorial de Alta Precisão)
-                            CeltaFront2DView(
-                                telemetry = telemetry,
-                                config = car3DConfig,
-                                headlightsOn = headlightsOn,
-                                hazardOn = hazardOn,
-                                turntableOn = turntableOn,
-                                onOpenGarage = { viewModel.selectTab(AppScreenTab.GARAGE_3D) },
-                                modifier = Modifier
-                                    .weight(1.38f)
-                                    .fillMaxHeight()
-                            )
-
-                            // 3. Direita: Velocímetro no Topo + Sensores Limpos em Grade 2x2
-                            Column(
-                                modifier = Modifier
-                                    .weight(0.96f)
-                                    .fillMaxHeight(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                SpeedometerCard(
-                                    speed = telemetry.speed ?: 0f,
-                                    gearSuggestion = calculateGear(telemetry.speed ?: 0f, telemetry.rpm ?: 0f)
-                                )
-                                TelemetryMetricsCard(
-                                    telemetry = telemetry,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-
-                    // TELA 2: GARAGEM / EDITOR 3D EM TELA CHEIA (ESTILO TESLA / BYD)
-                    AppScreenTab.GARAGE_3D -> {
-                        GarageEditor3DScreen(
-                            telemetry = telemetry,
-                            config = car3DConfig,
-                            onUpdateConfig = { viewModel.updateCar3DConfig(it) },
-                            onSelectPreset = { viewModel.selectCarPreset(it) },
-                            onUpdateProfileNode = { idx, z, y -> viewModel.updateProfileNode(idx, z, y) }
-                        )
-                    }
-
-                    // TELA 3: CENTRAL DE DIAGNÓSTICO & COMBUSTÍVEL
-                    AppScreenTab.DIAGNOSTICS -> {
-                        DiagnosticsFuelScreen(
-                            telemetry = telemetry,
-                            tripData = tripData,
-                            activeFaultCount = activeFaults.size,
-                            onOpenDtc = { viewModel.openDtcDialog() },
-                            onOpenTrip = { viewModel.openTripDialog() },
-                            onOpenMaintenance = { viewModel.openMaintenanceDialog() },
-                            onTriggerOverheat = { viewModel.triggerTestOverheat() },
-                            onTriggerBadFuel = { viewModel.triggerTestBadFuel() },
-                            onTestVoice = { viewModel.testVoiceAlert() }
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Barra Inferior Limpa com Navegação de Abas e Botão do Jarvis
-            LauncherDock(
-                activeTab = activeTab,
-                onSelectTab = { viewModel.selectTab(it) },
-                currentMode = sourceMode,
-                onToggleMode = { viewModel.toggleSourceMode() },
-                onOpenVoice = { viewModel.openVoiceAssistant() },
-                accentColor = car3DConfig.neonColor
+    SmartLauncherShell(
+        telemetry = telemetry,
+        sourceMode = sourceMode,
+        activeTab = activeTab,
+        onSelectTab = { viewModel.selectTab(it) },
+        onToggleMode = { viewModel.toggleSourceMode() },
+        onOpenVoice = { viewModel.openVoiceAssistant() },
+        onOpenTrip = { viewModel.openTripDialog() },
+        onOpenMaintenance = { viewModel.openMaintenanceDialog() },
+        musicPlayer = viewModel.musicPlayer,
+        modifier = modifier,
+        overlay = {
+            JarvisVoiceActiveHud(
+                visible = showVoiceVisualFeedback,
+                voiceState = voiceState,
+                lastHeardText = lastVoiceText,
+                lastAssistantResponse = lastAssistantResponse,
+                onSendCommand = { viewModel.testVoiceCommand(it) },
+                onDismiss = { viewModel.dismissVoiceVisualFeedback() },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp)
             )
         }
-
-        // HUD Holográfico de Voz Ativo do Jarvis (Aparece imediatamente quando escutando ou ativado por voz)
-        JarvisVoiceActiveHud(
-            visible = showVoiceVisualFeedback,
-            voiceState = voiceState,
-            lastHeardText = lastVoiceText,
-            lastAssistantResponse = lastAssistantResponse,
-            onSendCommand = { viewModel.testVoiceCommand(it) },
-            onDismiss = { viewModel.dismissVoiceVisualFeedback() },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 54.dp)
-        )
+    ) {
+        when (activeTab) {
+            AppScreenTab.GARAGE_3D -> VehicleInfoScreen(telemetry)
+            AppScreenTab.DIAGNOSTICS -> DiagnosticsFuelScreen(
+                telemetry = telemetry, tripData = tripData,
+                activeFaultCount = activeFaults.size,
+                onOpenDtc = { viewModel.openDtcDialog() },
+                onOpenTrip = { viewModel.openTripDialog() },
+                onOpenMaintenance = { viewModel.openMaintenanceDialog() },
+                onTriggerOverheat = { viewModel.triggerTestOverheat() },
+                onTriggerBadFuel = { viewModel.triggerTestBadFuel() },
+                onTestVoice = { viewModel.testVoiceAlert() }
+            )
+            AppScreenTab.CLUSTER -> Unit
+        }
     }
-
     // 3. Câmera de ré em tela cheia (sobrepõe tudo enquanto a ré estiver engatada)
     if (telemetry.isReverse) {
         RearCameraScreen(modifier = Modifier.fillMaxSize())
@@ -354,3 +183,4 @@ private fun calculateGear(speed: Float, rpm: Float): String {
         else -> "D"
     }
 }
+

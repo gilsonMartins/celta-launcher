@@ -132,13 +132,12 @@ class JarvisVoiceManager(
             "jarvis", "temperatura", "motor", "bateria", "voltagem", "tensao", "alternador",
             "combustivel", "gasolina", "etanol", "status", "geral", "relatorio",
             "velocidade", "km", "rpm", "rotacao",
-            "farol", "farois", "acender", "ligar", "apagar", "desligar",
-            "alerta", "pisca", "girar", "360",
-            "cluster", "painel", "garagem", "diagnostico", "sensor", "sensores",
+            "apagar", "desligar", "girar", "360",
+            "cluster", "painel", "garagem", "veiculo", "informacoes", "diagnostico", "sensor", "sensores",
             "falha", "falhas", "dtc", "scanner", "escanear", "limpar",
             "viagem", "consumo", "gasto", "zerar", "resetar", "manutencao", "revisao", "oleo",
             "azul", "vermelho", "prata", "preto", "branco",
-            "waze", "mapa", "maps", "spotify", "musica", "tocar", "play", "pausar", "pause",
+            "waze", "mapa", "maps", "musica", "tocar", "play", "pausar", "pause",
             "parar", "para", "stop", "continuar", "retomar", "proxima", "avancar", "pular",
             "anterior", "voltar", "silencio", "chega", "mudo", "mutar", "desmutar",
             "hora", "horas", "relogio",
@@ -211,7 +210,9 @@ class JarvisVoiceManager(
         }
         try {
             if (speechService == null) {
-                val recognizer = Recognizer(currentModel, 16000.0f, grammarJson)
+                // O vocabulário restrito anterior excluía confirmações e palavras comuns.
+                // O modelo completo reconhece frases naturais; o roteador valida intenções.
+                val recognizer = Recognizer(currentModel, 16000.0f)
                 speechService = SpeechService(recognizer, 16000.0f).apply {
                     startListening(this@JarvisVoiceManager)
                 }
@@ -375,8 +376,8 @@ class JarvisVoiceManager(
 
         // CENÁRIO 1: O usuário chamou "Jarvis" ou "Ei Jarvis"
         if (clean.contains("jarvis")) {
-            val commandPart = clean.replace("jarvis", "").trim()
-            if (commandPart.isBlank() || commandPart.length < 2) {
+            val commandPart = clean.replace("jarvis", "").trim().removePrefix("ei ").trim()
+            if (commandPart.isBlank() || commandPart == "ei" || commandPart.length < 2) {
                 Log.i(TAG, "Wake-word 'Jarvis' detectada. Ativando escuta interativa.")
                 activateListeningForCommand(withVoicePrompt = true)
                 return
@@ -394,9 +395,31 @@ class JarvisVoiceManager(
             return
         }
 
-        // Escuta passiva: somente a wake word ou o botão abre a janela de comando.
-        // Isso impede que uma conversa contendo "motor", "para" ou "volume" acione o carro.
+        // Permite comandos diretos somente quando há uma intenção explícita.
+        // Palavras genéricas isoladas ("para", "motor", "modo") continuam sendo ignoradas.
+        if (commandRouter.hasPendingConfirmation() || isExplicitDirectCommand(clean)) {
+            executeCommand(clean)
+            return
+        }
+
         Log.d(TAG, "Descartado em silêncio (não é comando automotivo): '$clean'")
+    }
+
+    private fun isExplicitDirectCommand(text: String): Boolean {
+        val strongPhrases = listOf(
+            "girar carro", "iniciar giro", "parar giro", "girar 360",
+            "abrir cluster", "abrir garagem", "abrir veiculo", "informacoes do veiculo", "abrir diagnostico", "abrir waze",
+            "abrir musica", "limpar falhas", "zerar viagem", "resetar viagem",
+            "aumentar volume", "diminuir volume", "pausar musica", "tocar musica",
+            "proxima faixa", "faixa anterior", "temperatura do motor",
+            "tensao da bateria", "voltagem da bateria", "velocidade atual",
+            "status do carro", "mudar cor", "pintura"
+        )
+        val safeQueries = setOf(
+            "temperatura", "temperatura do motor", "bateria", "tensao", "voltagem",
+            "velocidade", "velocidade atual", "rpm", "rotacao", "consumo", "status"
+        )
+        return text in safeQueries || strongPhrases.any { text.contains(it) }
     }
 
     private fun executeCommand(commandText: String) {
@@ -415,7 +438,7 @@ class JarvisVoiceManager(
 
         mainHandler.post {
             commandRouter.processCommand(commandText)
-            _assistantState.value = VoiceAssistantState.LISTENING
+            if (!audioAlertManager.isSpeaking) _assistantState.value = VoiceAssistantState.LISTENING
             // Mantém o feedback visual por 5 segundos após a resposta
             mainHandler.postDelayed(autoDismissRunnable, 5000L)
         }
@@ -433,6 +456,7 @@ class JarvisVoiceManager(
     private fun normalizeSpeech(value: String): String = java.text.Normalizer
         .normalize(value.lowercase(java.util.Locale.getDefault()), java.text.Normalizer.Form.NFD)
         .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
+        .replace("[^\\p{L}\\p{N}\\s]".toRegex(), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
 

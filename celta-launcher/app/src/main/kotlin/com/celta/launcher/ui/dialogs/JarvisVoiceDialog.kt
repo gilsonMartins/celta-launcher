@@ -44,9 +44,6 @@ fun JarvisVoiceDialog(
     onDismiss: () -> Unit
 ) {
     val quickCommands = listOf(
-        QuickVoiceCommand("Ligar Faróis", "acender faróis", "💡"),
-        QuickVoiceCommand("Apagar Faróis", "apagar faróis", "🌑"),
-        QuickVoiceCommand("Pisca-Alerta", "pisca alerta", "⚠️"),
         QuickVoiceCommand("Girar Carro 360", "girar carro", "🔄"),
         QuickVoiceCommand("Garagem 3D", "abrir garagem", "🛠️"),
         QuickVoiceCommand("Painel Cluster", "abrir cluster", "🏁"),
@@ -76,6 +73,7 @@ fun JarvisVoiceDialog(
         VoiceAssistantState.PERMISSION_REQUIRED -> "PERMISSÃO DE ÁUDIO NECESSÁRIA"
         VoiceAssistantState.ERROR -> "MOTOR OFFLINE AGUARDANDO"
         VoiceAssistantState.UNINITIALIZED -> "ASSISTENTE DESATIVADO"
+        else -> { "ASSISTENTE DESATIVADO"}
     }
 
     Dialog(onDismissRequest = onDismiss) {

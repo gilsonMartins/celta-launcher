@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,13 +48,11 @@ fun LauncherDock(
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 1. Esquerda: Botão Jarvis por Toque + Atalhos Rápidos (Waze & Spotify)
+            // 1. Esquerda: Botão Jarvis por Toque + Atalhos Rápidos (Waze e música local)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -72,9 +68,9 @@ fun LauncherDock(
                     onClick = { launchApp(context, "com.waze", "geo:0,0?q=") }
                 )
                 AppLauncherButton(
-                    label = "Spotify",
+                    label = "Música",
                     iconEmoji = "🎵",
-                    onClick = { launchApp(context, "com.spotify.music", null) }
+                    onClick = { }
                 )
             }
 
@@ -191,6 +187,10 @@ private fun launchApp(context: Context, packageName: String, fallbackUri: String
         val geoIntent = Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUri))
         if (geoIntent.resolveActivity(pm) != null) {
             context.startActivity(geoIntent)
+        } else {
+            com.celta.launcher.audio.AudioAlertManager.activeInstance?.play(com.celta.launcher.audio.JarvisClip.APP_UNAVAILABLE)
         }
+    } else {
+        com.celta.launcher.audio.AudioAlertManager.activeInstance?.play(com.celta.launcher.audio.JarvisClip.APP_UNAVAILABLE)
     }
 }

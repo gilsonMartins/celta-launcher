@@ -1,8 +1,13 @@
 package com.celta.launcher
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,24 +19,53 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.celta.launcher.audio.AudioAlertManager
+import com.celta.launcher.audio.JarvisClip
 import com.celta.launcher.ui.theme.CeltaLauncherTheme
 
 class MainActivity : ComponentActivity() {
 
-    private val requestAudioPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
+    private val audioTestReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val clipName = intent?.getStringExtra("clip") ?: "test"
+            val clip = JarvisClip.entries.firstOrNull { it.file.equals(clipName, ignoreCase = true) } ?: JarvisClip.TEST
+            AudioAlertManager.activeInstance?.play(clip)
+        }
+    }
+
+    private val requestPermissionsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
-        // Permissão de microfone tratada
+        // Permissões de microfone, música e Bluetooth tratadas
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val filter = IntentFilter("com.celta.launcher.TEST_AUDIO")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(audioTestReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(audioTestReceiver, filter)
+        }
+
         // Solicita permissão de gravação de áudio caso ainda não concedida
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        val permissions = buildList {
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.RECORD_AUDIO)
+            val musicPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+            if (ContextCompat.checkSelfPermission(this@MainActivity, musicPermission)
+                != PackageManager.PERMISSION_GRANTED) add(musicPermission)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT)
+                    != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.BLUETOOTH_CONNECT)
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_SCAN)
+                    != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.BLUETOOTH_SCAN)
+            }
+        }
+        if (permissions.isNotEmpty()) {
+            requestPermissionsLauncher.launch(permissions.toTypedArray())
         }
 
         // Modo Imersivo para Painel Automotivo (esconde barras do Android)
@@ -50,5 +84,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            unregisterReceiver(audioTestReceiver)
+        } catch (ignored: Exception) {}
     }
 }

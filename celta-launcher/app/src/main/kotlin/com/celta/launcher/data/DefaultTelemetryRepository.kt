@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import android.util.Log
 import kotlin.math.sin
 
 class DefaultTelemetryRepository(
@@ -22,6 +23,9 @@ class DefaultTelemetryRepository(
 
     private val _sourceMode = MutableStateFlow(TelemetrySourceMode.MOCK_DEMO)
     override val sourceMode: StateFlow<TelemetrySourceMode> = _sourceMode.asStateFlow()
+    private val _connectionState = MutableStateFlow(TelemetryConnectionState.DEMO)
+    override val connectionState: StateFlow<TelemetryConnectionState> = _connectionState.asStateFlow()
+    override fun setConnectionState(state: TelemetryConnectionState) { _connectionState.value = state }
 
     private var mockJob: Job? = null
     private var simulatedTestMode: String? = null // "overheat" ou "bad_fuel"
@@ -33,11 +37,13 @@ class DefaultTelemetryRepository(
     override fun setSourceMode(mode: TelemetrySourceMode) {
         _sourceMode.value = mode
         if (mode == TelemetrySourceMode.MOCK_DEMO) {
+            _connectionState.value = TelemetryConnectionState.DEMO
             startMockSimulation()
         } else {
             mockJob?.cancel()
             mockJob = null
             _telemetry.value = VehicleTelemetry(status = "waiting_usb")
+            _connectionState.value = TelemetryConnectionState.WAITING_SCANNER
         }
     }
 
@@ -62,24 +68,23 @@ class DefaultTelemetryRepository(
 
         try {
             val obj = JSONObject(trimmed)
+            val parsedStatus = obj.optString("status", "ok").trim().ifEmpty { "ok" }
+            val parsedTimestamp = System.currentTimeMillis()
+            fun reading(key: String): Float? {
+                if (!obj.has(key) || obj.isNull(key)) return null
+                return obj.optDouble(key, Double.NaN).takeIf { it.isFinite() }?.toFloat()
+            }
             val parsed = VehicleTelemetry(
-                status = obj.optString("status", "ok"),
-                rpm = if (obj.has("rpm") && !obj.isNull("rpm")) obj.getDouble("rpm").toFloat() else null,
-                speed = if (obj.has("speed") && !obj.isNull("speed")) obj.getDouble("speed").toFloat() else null,
-                coolant = if (obj.has("coolant") && !obj.isNull("coolant")) obj.getDouble("coolant").toFloat() else null,
-                tps = if (obj.has("tps") && !obj.isNull("tps")) obj.getDouble("tps").toFloat() else null,
-                timing = if (obj.has("timing") && !obj.isNull("timing")) obj.getDouble("timing").toFloat() else null,
-                iat = if (obj.has("iat") && !obj.isNull("iat")) obj.getDouble("iat").toFloat() else null,
-                volt = if (obj.has("volt") && !obj.isNull("volt")) obj.getDouble("volt").toFloat() else null,
-                stft = if (obj.has("stft") && !obj.isNull("stft")) obj.getDouble("stft").toFloat() else null,
-                ltft = if (obj.has("ltft") && !obj.isNull("ltft")) obj.getDouble("ltft").toFloat() else null,
-                afr = if (obj.has("afr") && !obj.isNull("afr")) obj.getDouble("afr").toFloat() else null,
-                ts = obj.optLong("ts", System.currentTimeMillis()),
+                status = parsedStatus,
+                rpm = reading("rpm"), speed = reading("speed"), coolant = reading("coolant"),
+                tps = reading("tps"), timing = reading("timing"), iat = reading("iat"),
+                volt = reading("volt"), stft = reading("stft"), ltft = reading("ltft"), afr = reading("afr"),
+                ts = parsedTimestamp,
                 gear = if (obj.has("gear") && !obj.isNull("gear")) obj.get("gear").toString() else null
             )
             _telemetry.value = parsed
-        } catch (_: Exception) {
-            // Ignora linhas malformadas
+        } catch (e: Exception) {
+            Log.w("TelemetryRepository", "Leitura JSON inválida", e)
         }
     }
 

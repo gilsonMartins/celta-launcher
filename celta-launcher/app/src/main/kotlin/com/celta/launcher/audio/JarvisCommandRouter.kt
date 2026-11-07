@@ -32,6 +32,11 @@ interface JarvisActionListener {
     fun onToggleSourceMode()
 }
 
+/** Intenções explícitas para migração gradual das regras por substring. */
+private enum class JarvisIntent {
+    TURNTABLE_ON, TURNTABLE_OFF, MEDIA_PLAY, MEDIA_PAUSE
+}
+
 /**
  * Roteador de Comandos de Voz do Jarvis.
  * Interpreta o texto falado e executa a ação correspondente (Faróis, Alerta, Telas, Telemetria, Mídia ou Hardware).
@@ -39,7 +44,8 @@ interface JarvisActionListener {
 class JarvisCommandRouter(
     private val context: Context,
     private val audioAlertManager: AudioAlertManager,
-    private val telemetryRepository: TelemetryRepository
+    private val telemetryRepository: TelemetryRepository,
+    private val musicPlayer: LocalMusicPlayer
 ) {
     private val TAG = "JarvisCommandRouter"
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -48,6 +54,9 @@ class JarvisCommandRouter(
 
     private val _lastAssistantResponse = MutableStateFlow("Jarvis pronto para comandos de voz.")
     val lastAssistantResponse: StateFlow<String> = _lastAssistantResponse.asStateFlow()
+
+    fun hasPendingConfirmation(): Boolean =
+        pendingConfirmation != null && System.currentTimeMillis() <= confirmationExpiresAt
 
     private var pendingConfirmation: (() -> Unit)? = null
     private var confirmationExpiresAt = 0L
@@ -66,6 +75,13 @@ class JarvisCommandRouter(
         Log.i(TAG, "Processando comando de voz: '$clean'")
 
         if (clean.isBlank()) return false
+
+        // Não redirecionar antigos comandos de luzes para outra ação por engano.
+        if (Regex("\\b(farol|farois|pisca)\\b").containsMatchIn(clean) ||
+            Regex("\\b(ligar|liga|desligar|desliga|acender|apagar) alerta\\b").containsMatchIn(clean)) {
+            speakAndRespond("O controle de faróis e pisca-alerta por voz não está disponível.")
+            return false
+        }
 
         if (pendingConfirmation != null && System.currentTimeMillis() <= confirmationExpiresAt) {
             when {
@@ -89,6 +105,7 @@ class JarvisCommandRouter(
         }
 
         val currentTelemetry = telemetryRepository.telemetry.value
+        val parsedIntent = parseIntent(clean)
 
         return when {
             // --- 0. CONTROLE DO JARVIS (SILENCIAR / PARAR FALA) ---
@@ -108,45 +125,13 @@ class JarvisCommandRouter(
                 true
             }
 
-            // --- 1. FARÓIS DO CELTA (3D E FÍSICO) ---
-            clean.contains("apagar faro") || clean.contains("desligar faro") -> {
-                requestConfirmation("Confirma apagar os faróis?", {
-                    actionListener?.onSetHeadlights(false)
-                    speakAndRespond("Faróis do Celta apagados.")
-                })
-                true
-            }
-            clean.contains("farol") || clean.contains("farois") || clean.contains("acender") || clean.contains("ligar faro") -> {
-                requestConfirmation("Confirma acender os faróis?", {
-                    actionListener?.onSetHeadlights(true)
-                    speakAndRespond("Faróis do Celta acesos!")
-                })
-                true
-            }
-
-            // --- 2. PISCA-ALERTA ---
-            clean.contains("desligar alerta") || clean.contains("apagar alerta") || clean.contains("parar alerta") -> {
-                requestConfirmation("Confirma desligar o pisca-alerta?", {
-                    actionListener?.onSetHazard(false)
-                    speakAndRespond("Pisca-alerta desativado.")
-                })
-                true
-            }
-            clean.contains("alerta") || clean.contains("pisca") -> {
-                requestConfirmation("Confirma acionar o pisca-alerta?", {
-                    actionListener?.onToggleHazard()
-                    speakAndRespond("Pisca-alerta alternado.")
-                })
-                true
-            }
-
             // --- 3. ROTAÇÃO 360 DO CARRO 3D ---
-            clean.contains("parar giro") || clean.contains("parar 360") || clean.contains("parar rotacao") || clean.contains("desligar 360") -> {
+            parsedIntent == JarvisIntent.TURNTABLE_OFF || clean.contains("parar giro") || clean.contains("parar 360") || clean.contains("parar rotacao") || clean.contains("desligar 360") -> {
                 actionListener?.onSetTurntable(false)
                 speakAndRespond("Rotação 360 pausada.")
                 true
             }
-            clean.contains("girar") || clean.contains("rotacao") || clean.contains("360") -> {
+            parsedIntent == JarvisIntent.TURNTABLE_ON || clean.contains("girar") || clean.contains("360") -> {
                 requestConfirmation("Confirma iniciar a rotação 360 do carro?", {
                     actionListener?.onToggleTurntable()
                     speakAndRespond("Modo de rotação 360 alternado.")
@@ -184,17 +169,17 @@ class JarvisCommandRouter(
             // --- 5. NAVEGAÇÃO ENTRE ABAS DO APP ---
             clean.contains("cluster") || clean.contains("painel") || clean.contains("velocimetro") -> {
                 actionListener?.onSelectTab(AppScreenTab.CLUSTER)
-                speakAndRespond("Exibindo painel de instrumentos Cluster.")
+                speakAndRespond("Abrindo o painel de instrumentos.")
                 true
             }
-            clean.contains("garagem") || clean.contains("personalizar") || clean.contains("modificar") -> {
+            clean.contains("garagem") || clean.contains("abrir veiculo") || clean.contains("informacoes do veiculo") -> {
                 actionListener?.onSelectTab(AppScreenTab.GARAGE_3D)
-                speakAndRespond("Abrindo Garagem 3D do Celta.")
+                speakAndRespond("Abrindo informações do veículo.")
                 true
             }
             clean.contains("diagnostico") || clean.contains("sensor") || clean.contains("sensores") -> {
                 actionListener?.onSelectTab(AppScreenTab.DIAGNOSTICS)
-                speakAndRespond("Abrindo central de diagnóstico e injeção.")
+                speakAndRespond("Abrindo a central de diagnóstico.")
                 true
             }
 
@@ -207,10 +192,12 @@ class JarvisCommandRouter(
                 true
             }
             clean.contains("zerar viagem") || clean.contains("resetar viagem") -> {
-                requestConfirmation("Confirma zerar os dados da viagem?", {
+                pendingConfirmation = {
                     actionListener?.onResetTrip()
-                    speakAndRespond("Computador de bordo e viagem zerados.")
-                })
+                    speakAndRespond("Dados da viagem zerados.")
+                }
+                confirmationExpiresAt = System.currentTimeMillis() + 20_000L
+                speakAndRespond("Confirma zerar os dados da viagem? Diga sim ou não.")
                 true
             }
             clean.contains("falha") || clean.contains("dtc") || clean.contains("scanner") || clean.contains("escanear") -> {
@@ -231,13 +218,13 @@ class JarvisCommandRouter(
 
             // --- 7. TELEMETRIA / SENSORES DO CELTA (OBD2) ---
             clean.contains("velocidade") || clean.contains("km") -> {
-                val vel = currentTelemetry.displaySpeed
-                speakAndRespond("Velocidade atual: $vel quilômetros por hora.")
+                val vel = currentTelemetry.speed
+                speakAndRespond(if (vel == null) "Velocidade indisponível." else "Velocidade atual: ${vel.toInt()} quilômetros por hora.")
                 true
             }
             clean.contains("rpm") || clean.contains("rotacao") -> {
-                val rpm = currentTelemetry.displayRpm
-                speakAndRespond("Rotação do motor em $rpm rotações por minuto.")
+                val rpm = currentTelemetry.rpm
+                speakAndRespond(if (rpm == null) "Rotação do motor indisponível." else "Rotação do motor em ${rpm.toInt()} rotações por minuto.")
                 true
             }
             clean.contains("temperatura") || clean.contains("motor") -> {
@@ -269,32 +256,32 @@ class JarvisCommandRouter(
                 true
             }
 
-            // --- 9. CONTROLE DE MÍDIA / MÚSICA / SPOTIFY ---
-            clean.contains("spotify") -> {
-                speakAndRespond("Abrindo o Spotify.")
-                launchApp("com.spotify.music")
+            // --- 9. CONTROLE DO PLAYER LOCAL ---
+            clean == "musica" || clean.contains("abrir musica") -> {
+                musicPlayer.playCurrentOrFirst()
+                speakAndRespond("Reproduzindo música local.")
                 true
             }
-            clean.contains("parar musica") || clean.contains("pausar musica") || clean.contains("parar midia") ||
-            clean.contains("parar") || clean.contains("para") || clean.contains("pausar") || clean.contains("pause") || clean.contains("stop") -> {
+            parsedIntent == JarvisIntent.MEDIA_PAUSE || clean.contains("parar musica") || clean.contains("pausar musica") || clean.contains("parar midia") ||
+            clean == "parar" || clean == "para" || clean == "pausar" || clean == "pause" || clean == "stop" -> {
                 audioAlertManager.stopSpeaking()
-                sendMediaKeyEvent(KeyEvent.KEYCODE_MEDIA_PAUSE)
-                speakAndRespond("Mídia pausada.")
+                musicPlayer.pause()
+                speakAndRespond("Música pausada.")
                 true
             }
-            clean.contains("continuar") || clean.contains("retomar") || clean.contains("tocar") || clean.contains("play") || clean.contains("musica") -> {
-                sendMediaKeyEvent(KeyEvent.KEYCODE_MEDIA_PLAY)
-                speakAndRespond("Reproduzindo mídia.")
+            parsedIntent == JarvisIntent.MEDIA_PLAY || clean.contains("continuar") || clean.contains("retomar") || clean.contains("tocar") || clean.contains("play") || clean.contains("musica") -> {
+                musicPlayer.playCurrentOrFirst()
+                speakAndRespond("Reproduzindo música local.")
                 true
             }
             clean.contains("proxima") || clean.contains("avancar") || clean.contains("pular") -> {
-                sendMediaKeyEvent(KeyEvent.KEYCODE_MEDIA_NEXT)
-                speakAndRespond("Avançando faixa.")
+                musicPlayer.next()
+                speakAndRespond("Avançando para a próxima faixa.")
                 true
             }
             clean.contains("anterior") || clean.contains("voltar") -> {
-                sendMediaKeyEvent(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-                speakAndRespond("Faixa anterior.")
+                musicPlayer.previous()
+                speakAndRespond("Retornando à faixa anterior.")
                 true
             }
             clean.contains("mutar musica") || clean.contains("mudo") || clean.contains("sem som") -> {
@@ -325,7 +312,6 @@ class JarvisCommandRouter(
             // --- 12. MODO DE SIMULAÇÃO / DEMO / USB ---
             clean.contains("demonstracao") || clean.contains("simulacao") || clean.contains("usb") || clean.contains("modo") -> {
                 actionListener?.onToggleSourceMode()
-                speakAndRespond("Modo de telemetria alternado.")
                 true
             }
 
@@ -346,8 +332,6 @@ class JarvisCommandRouter(
         return clean.contains("silencio") || clean.contains("cala a boca") || clean.contains("para de falar") ||
                 clean.contains("chega") || clean.contains("silenciar") || clean.contains("mutar") ||
                 clean.contains("desmutar") || clean.contains("reativar") ||
-                clean.contains("farol") || clean.contains("farois") || clean.contains("acender") ||
-                clean.contains("alerta") || clean.contains("pisca") ||
                 clean.contains("girar") || clean.contains("360") ||
                 clean.contains("azul") || clean.contains("vermelho") || clean.contains("prata") ||
                 clean.contains("preto") || clean.contains("branco") ||
@@ -365,7 +349,7 @@ class JarvisCommandRouter(
                 clean.contains("alternador") || clean.contains("combustivel") || clean.contains("gasolina") ||
                 clean.contains("etanol") || clean.contains("status") || clean.contains("geral") ||
                 clean.contains("relatorio") || clean.contains("waze") || clean.contains("mapa") ||
-                clean.contains("maps") || clean.contains("spotify") || clean.contains("musica") ||
+                clean.contains("maps") || clean.contains("musica") ||
                 clean.contains("tocar") || clean.contains("play") || clean.contains("pausar") ||
                 clean.contains("pause") || clean.contains("parar") || clean.contains("para") ||
                 clean.contains("stop") || clean.contains("continuar") || clean.contains("retomar") ||
@@ -400,12 +384,25 @@ class JarvisCommandRouter(
     private fun normalizeSpeech(value: String): String = java.text.Normalizer
         .normalize(value.lowercase(java.util.Locale.getDefault()), java.text.Normalizer.Form.NFD)
         .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
+        .replace("[^\\p{L}\\p{N}\\s]".toRegex(), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
 
+    /** Parser estrito para frases ambíguas; o roteamento legado permanece como fallback. */
+    private fun parseIntent(clean: String): JarvisIntent? {
+        fun starts(vararg phrases: String) = phrases.any { clean == it || clean.startsWith("$it ") }
+        return when {
+            starts("parar giro", "parar 360", "parar rotacao", "desligar 360") -> JarvisIntent.TURNTABLE_OFF
+            starts("iniciar giro", "iniciar rotacao") || clean == "girar" || clean == "360" -> JarvisIntent.TURNTABLE_ON
+            starts("parar musica", "pausar musica", "parar midia", "pausar midia") -> JarvisIntent.MEDIA_PAUSE
+            starts("continuar musica", "retomar musica", "tocar musica", "play musica") -> JarvisIntent.MEDIA_PLAY
+            else -> null
+        }
+    }
+
     private fun requestConfirmation(prompt: String, action: () -> Unit): Boolean {
         pendingConfirmation = action
-        confirmationExpiresAt = System.currentTimeMillis() + 7_000L
+        confirmationExpiresAt = System.currentTimeMillis() + 20_000L
         speakAndRespond("$prompt Diga sim para confirmar ou não para cancelar.")
         return true
     }
@@ -454,7 +451,7 @@ class JarvisCommandRouter(
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)
             } else {
-                speakAndRespond("Aplicativo não instalado na central.")
+                speakAndRespond("O aplicativo solicitado não está instalado.")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Erro ao abrir aplicativo $packageName", e)

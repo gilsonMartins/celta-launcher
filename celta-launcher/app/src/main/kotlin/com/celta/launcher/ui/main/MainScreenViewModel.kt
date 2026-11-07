@@ -4,12 +4,14 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.celta.launcher.audio.AudioAlertManager
+import com.celta.launcher.audio.LocalMusicPlayer
 import com.celta.launcher.data.DefaultTelemetryRepository
 import com.celta.launcher.data.MaintenanceItem
 import com.celta.launcher.data.MaintenanceManager
 import com.celta.launcher.data.ParkedLocation
 import com.celta.launcher.data.SettingsStore
 import com.celta.launcher.data.TelemetryRepository
+import com.celta.launcher.data.TelemetryConnectionState
 import com.celta.launcher.data.TelemetrySourceMode
 import com.celta.launcher.data.TripComputer
 import com.celta.launcher.data.TripData
@@ -28,7 +30,7 @@ import kotlinx.coroutines.launch
 
 enum class AppScreenTab(val label: String, val icon: String) {
     CLUSTER("CLUSTER", "🏁"),
-    GARAGE_3D("GARAGEM 3D", "🛠️"),
+    GARAGE_3D("VEÍCULO", "🚗"),
     DIAGNOSTICS("DIAGNÓSTICO", "⛽")
 }
 
@@ -40,7 +42,8 @@ class MainScreenViewModel(
     val repository: TelemetryRepository = defaultRepo
     private val usbSerialManager = com.celta.launcher.data.UsbSerialManager(application, defaultRepo)
     private val audioAlertManager = AudioAlertManager(application)
-    private val commandRouter = com.celta.launcher.audio.JarvisCommandRouter(application, audioAlertManager, defaultRepo)
+    val musicPlayer = LocalMusicPlayer(application)
+    private val commandRouter = com.celta.launcher.audio.JarvisCommandRouter(application, audioAlertManager, defaultRepo, musicPlayer)
     val voiceManager = com.celta.launcher.audio.JarvisVoiceManager(application, commandRouter, audioAlertManager)
     private val settingsStore = SettingsStore(application)
     val maintenanceManager = MaintenanceManager(application)
@@ -67,6 +70,9 @@ class MainScreenViewModel(
 
     val sourceMode: StateFlow<TelemetrySourceMode> = repository.sourceMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TelemetrySourceMode.MOCK_DEMO)
+
+    val connectionState: StateFlow<TelemetryConnectionState> = repository.connectionState
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TelemetryConnectionState.DEMO)
 
     val tripData: StateFlow<TripData> = tripComputer.tripData
 
@@ -128,8 +134,34 @@ class MainScreenViewModel(
         }
 
         viewModelScope.launch {
+            repository.connectionState.collect { state ->
+                when (state) {
+                    com.celta.launcher.data.TelemetryConnectionState.WAITING_SCANNER -> {
+                        if (repository.sourceMode.value == com.celta.launcher.data.TelemetrySourceMode.USB_SERIAL) {
+                            audioAlertManager.checkScannerWaiting()
+                        }
+                    }
+                    com.celta.launcher.data.TelemetryConnectionState.ERROR -> {
+                        if (repository.sourceMode.value == com.celta.launcher.data.TelemetrySourceMode.USB_SERIAL) {
+                            audioAlertManager.checkVehicleNoResponse()
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+        }
+
+        viewModelScope.launch {
             repository.telemetry.collect { tel ->
                 tripComputer.updateTelemetry(tel)
+
+                if (repository.sourceMode.value == com.celta.launcher.data.TelemetrySourceMode.USB_SERIAL) {
+                    if (tel.status in setOf("no_data", "no_response", "timeout")) {
+                        audioAlertManager.checkVehicleNoResponse()
+                    } else if (tel.hasAnyReading && !tel.hasFreshReading(maxAgeMs = 10000L)) {
+                        audioAlertManager.checkTelemetryStale()
+                    }
+                }
 
                 tel.coolant?.let { temp ->
                     audioAlertManager.checkCoolantTempAlert(temp)
@@ -344,6 +376,7 @@ class MainScreenViewModel(
         super.onCleared()
         usbSerialManager.stop()
         voiceManager.stop()
+        musicPlayer.release()
         audioAlertManager.release()
     }
 }

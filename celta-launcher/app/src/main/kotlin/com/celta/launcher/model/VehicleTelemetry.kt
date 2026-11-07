@@ -25,6 +25,16 @@ data class VehicleTelemetry(
     val ts: Long = 0L,
     val gear: String? = null // Marcha engatada reportada pelo hardware ("R" = ré, "N", "D", "1".."5")
 ) {
+    fun readingAgeMs(nowMs: Long = System.currentTimeMillis()): Long =
+        if (ts <= 0L) Long.MAX_VALUE else (nowMs - ts).coerceAtLeast(0L)
+
+    fun hasFreshReading(nowMs: Long = System.currentTimeMillis(), maxAgeMs: Long = 2_000L): Boolean =
+        ts > 0L && readingAgeMs(nowMs) <= maxAgeMs
+
+    val hasAnyReading: Boolean
+        get() = rpm != null || speed != null || coolant != null || tps != null || timing != null ||
+            iat != null || volt != null || stft != null || ltft != null || afr != null || gear != null
+
     // Ré engatada: aciona a câmera de ré em tela cheia
     val isReverse: Boolean get() = gear?.trim()?.uppercase() in setOf("R", "REVERSE", "RE", "-1")
 
