@@ -20,6 +20,14 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Interface ouvinte do ciclo de reprodução de voz do Jarvis.
@@ -42,7 +50,11 @@ interface AudioPlaybackListener {
  * - Audio Ducking: atenua suavemente o som de fundo enquanto fala.
  * - Suporte a modo mudo e interrupção imediata (stop/silêncio).
  */
-class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
+class AudioAlertManager(
+    context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+) : TextToSpeech.OnInitListener {
 
     companion object {
         const val JARVIS_PITCH = 1.0f
@@ -54,6 +66,7 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val mainHandler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
+    private var sequenceJob: Job? = null
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -179,6 +192,8 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
      * Interrompe instantaneamente qualquer fala ativa do Jarvis (comando "silêncio" ou "parar").
      */
     fun stopSpeaking() {
+        sequenceJob?.cancel()
+        sequenceJob = null
         mainHandler.removeCallbacks(finishRunnable)
         try {
             player?.stop()
@@ -433,6 +448,58 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
         out.write(header, 0, 44)
     }
 
+    private suspend fun buildConcatenatedWavFile(
+        fileNames: List<String>,
+        folder: String
+    ): File? = withContext(ioDispatcher) {
+        val pcmStream = ByteArrayOutputStream()
+        val buffer = ByteArray(4096)
+
+        for (name in fileNames) {
+            var inputStream: InputStream? = null
+            try {
+                inputStream = appContext.assets.open("$folder/$name.wav")
+            } catch (e: Exception) {
+                try {
+                    inputStream = appContext.assets.open("jarvis/$name.wav")
+                } catch (e2: Exception) {
+                    Log.w(TAG, "Arquivo de áudio $name.wav não encontrado na sequência")
+                }
+            }
+
+            inputStream?.use { stream ->
+                var bytesToSkip = 44L
+                while (bytesToSkip > 0) {
+                    val skipped = stream.skip(bytesToSkip)
+                    if (skipped <= 0) {
+                        if (stream.read() == -1) break
+                        bytesToSkip--
+                    } else {
+                        bytesToSkip -= skipped
+                    }
+                }
+                var bytesRead: Int
+                while (stream.read(buffer).also { bytesRead = it } != -1) {
+                    pcmStream.write(buffer, 0, bytesRead)
+                }
+            }
+        }
+
+        val pcmData = pcmStream.toByteArray()
+        if (pcmData.isEmpty()) {
+            Log.w(TAG, "Nenhum dado PCM concatenado para a sequência")
+            return@withContext null
+        }
+
+        val cacheFile = File(appContext.cacheDir, "jarvis_sequence.wav")
+        FileOutputStream(cacheFile).use { fos ->
+            writeWavHeader(fos, pcmData.size)
+            fos.write(pcmData)
+            fos.flush()
+        }
+        cacheFile
+    }
+
     /**
      * Concatena os bytes PCM de múltiplos clipes WAV e reproduz como uma sentença contínua única,
      * sem pausas nem engasgos no áudio.
@@ -448,104 +515,73 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
             return
         }
 
-        mainHandler.post {
+        sequenceJob?.cancel()
+        sequenceJob = scope.launch {
             try {
-                notifyStarted()
-                player?.let {
-                    try {
-                        if (it.isPlaying) it.stop()
-                        it.release()
-                    } catch (ignored: Exception) {}
-                    player = null
+                val cacheFile = buildConcatenatedWavFile(fileNames, folder)
+                if (cacheFile == null) {
+                    mainHandler.post { notifyFinished() }
+                    return@launch
                 }
 
-                val pcmStream = ByteArrayOutputStream()
-                val buffer = ByteArray(4096)
-
-                for (name in fileNames) {
-                    var inputStream: InputStream? = null
+                mainHandler.post {
                     try {
-                        inputStream = appContext.assets.open("$folder/$name.wav")
+                        notifyStarted()
+                        player?.let {
+                            try {
+                                if (it.isPlaying) it.stop()
+                                it.release()
+                            } catch (ignored: Exception) {}
+                            player = null
+                        }
+
+                        val mp = MediaPlayer()
+                        player = mp
+
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                            mp.setAudioAttributes(
+                                AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build()
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            mp.setAudioStreamType(AudioManager.STREAM_MUSIC)
+                        }
+
+                        mp.setDataSource(cacheFile.absolutePath)
+                        mp.setOnCompletionListener {
+                            try {
+                                it.release()
+                            } catch (ignored: Exception) {}
+                            if (player === it) player = null
+                            notifyFinished()
+                        }
+
+                        mp.setOnErrorListener { mpErr, what, extra ->
+                            Log.e(TAG, "MediaPlayer erro na sequência: what=$what, extra=$extra")
+                            try {
+                                mpErr.release()
+                            } catch (ignored: Exception) {}
+                            if (player === mpErr) player = null
+                            notifyFinished()
+                            true
+                        }
+
+                        mp.prepare()
+                        mp.start()
+                        Log.i(TAG, "Reproduzindo sequência contínua Jarvis (${fileNames.size} clipes): ${fileNames.joinToString(", ")}")
                     } catch (e: Exception) {
-                        try {
-                            inputStream = appContext.assets.open("jarvis/$name.wav")
-                        } catch (e2: Exception) {
-                            Log.w(TAG, "Arquivo de áudio $name.wav não encontrado na sequência")
-                        }
-                    }
-
-                    inputStream?.use { stream ->
-                        var bytesToSkip = 44L
-                        while (bytesToSkip > 0) {
-                            val skipped = stream.skip(bytesToSkip)
-                            if (skipped <= 0) {
-                                if (stream.read() == -1) break
-                                bytesToSkip--
-                            } else {
-                                bytesToSkip -= skipped
-                            }
-                        }
-                        var bytesRead: Int
-                        while (stream.read(buffer).also { bytesRead = it } != -1) {
-                            pcmStream.write(buffer, 0, bytesRead)
-                        }
+                        Log.e(TAG, "Falha ao reproduzir sequência contínua de áudio", e)
+                        notifyFinished()
                     }
                 }
-
-                val pcmData = pcmStream.toByteArray()
-                if (pcmData.isEmpty()) {
-                    Log.w(TAG, "Nenhum dado PCM concatenado para a sequência")
-                    notifyFinished()
-                    return@post
-                }
-
-                val cacheFile = File(appContext.cacheDir, "jarvis_sequence.wav")
-                FileOutputStream(cacheFile).use { fos ->
-                    writeWavHeader(fos, pcmData.size)
-                    fos.write(pcmData)
-                    fos.flush()
-                }
-
-                val mp = MediaPlayer()
-                player = mp
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    mp.setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                            .build()
-                    )
-                } else {
-                    @Suppress("DEPRECATION")
-                    mp.setAudioStreamType(AudioManager.STREAM_MUSIC)
-                }
-
-                mp.setDataSource(cacheFile.absolutePath)
-                mp.setOnCompletionListener {
-                    try {
-                        it.release()
-                    } catch (ignored: Exception) {}
-                    if (player === it) player = null
-                    notifyFinished()
-                }
-
-                mp.setOnErrorListener { mpErr, what, extra ->
-                    Log.e(TAG, "MediaPlayer erro na sequência: what=$what, extra=$extra")
-                    try {
-                        mpErr.release()
-                    } catch (ignored: Exception) {}
-                    if (player === mpErr) player = null
-                    notifyFinished()
-                    true
-                }
-
-                mp.prepare()
-                mp.start()
-                Log.i(TAG, "Reproduzindo sequência contínua Jarvis (${fileNames.size} clipes): ${fileNames.joinToString(", ")}")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Falha ao reproduzir sequência contínua de áudio", e)
-                notifyFinished()
+                Log.e(TAG, "Falha ao construir sequência contínua de áudio", e)
+                mainHandler.post { notifyFinished() }
             }
         }
     }
@@ -840,6 +876,8 @@ class AudioAlertManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun release() {
+        sequenceJob?.cancel()
+        sequenceJob = null
         mainHandler.removeCallbacks(finishRunnable)
         isSpeaking = false
         duckAudio(false)

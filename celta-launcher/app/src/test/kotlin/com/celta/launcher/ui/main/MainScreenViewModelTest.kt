@@ -103,7 +103,12 @@ class MainScreenViewModelTest : KoinTest {
             every { loadCar3DConfig() } returns Car3DConfiguration()
         }
         audioAlertManager = mockk(relaxed = true)
-        musicPlayer = mockk(relaxed = true)
+        musicPlayer = mockk(relaxed = true) {
+            every { tracks } returns MutableStateFlow(emptyList())
+            every { currentIndex } returns MutableStateFlow(-1)
+            every { isPlaying } returns MutableStateFlow(false)
+            every { bluetoothOutput } returns MutableStateFlow(false)
+        }
         commandRouter = mockk(relaxed = true) {
             every { lastAssistantResponse } returns MutableStateFlow("Pronto")
         }
@@ -111,6 +116,7 @@ class MainScreenViewModelTest : KoinTest {
             every { assistantState } returns MutableStateFlow(VoiceAssistantState.LISTENING)
             every { lastRecognizedText } returns MutableStateFlow("")
             every { showVisualFeedback } returns MutableStateFlow(false)
+            every { microphonePreference } returns MutableStateFlow(0)
         }
         maintenanceManager = mockk(relaxed = true) {
             every { lastParkedLocation } returns null

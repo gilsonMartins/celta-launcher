@@ -54,6 +54,8 @@ fun JarvisVoiceActiveHud(
     lastAssistantResponse: String,
     onSendCommand: (String) -> Unit,
     onDismiss: () -> Unit,
+    microphonePreference: Int,
+    onSelectMicrophone: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
@@ -277,6 +279,15 @@ fun JarvisVoiceActiveHud(
                     "⛽ Diagnóstico" to "abrir diagnostico",
                     "🧹 Limpar Falhas" to "limpar falhas"
                 )
+
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf("Automático", "Integrado", "Com fio").forEachIndexed { index, label ->
+                        Text("Mic: $label${if (microphonePreference == index) " ✓" else ""}",
+                            color = if (microphonePreference == index) Color.Cyan else Color.White,
+                            modifier = Modifier.clickable { onSelectMicrophone(index) }.padding(8.dp))
+                    }
+                }
 
                 Row(
                     modifier = Modifier

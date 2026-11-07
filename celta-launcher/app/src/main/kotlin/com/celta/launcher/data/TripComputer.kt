@@ -1,6 +1,8 @@
 package com.celta.launcher.data
 
 import androidx.compose.runtime.Immutable
+import com.celta.launcher.domain.MaintenanceRepository
+import com.celta.launcher.domain.TripCalculator
 import com.celta.launcher.model.VehicleTelemetry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +20,9 @@ data class TripData(
 )
 
 class TripComputer(
-    private val maintenanceManager: MaintenanceManager
-) {
+    private val maintenanceManager: MaintenanceRepository,
+    private val clock: () -> Long = System::currentTimeMillis
+) : TripCalculator {
     private var lastUpdateTs = 0L
     private var totalSpeedSamples = 0
     private var accumulatedSpeed = 0f
@@ -35,10 +38,10 @@ class TripComputer(
             tripDurationSeconds = 1260L
         )
     )
-    val tripData: StateFlow<TripData> = _tripData.asStateFlow()
+    override val tripData: StateFlow<TripData> = _tripData.asStateFlow()
 
-    fun updateTelemetry(telemetry: VehicleTelemetry) {
-        val now = System.currentTimeMillis()
+    override fun updateTelemetry(telemetry: VehicleTelemetry) {
+        val now = clock()
         if (lastUpdateTs == 0L) {
             lastUpdateTs = now
             return
@@ -85,10 +88,10 @@ class TripComputer(
         }
     }
 
-    fun resetTrip() {
+    override fun resetTrip() {
         accumulatedSpeed = 0f
         totalSpeedSamples = 0
-        lastUpdateTs = System.currentTimeMillis()
+        lastUpdateTs = clock()
         _tripData.value = TripData()
     }
 }
