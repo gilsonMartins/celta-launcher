@@ -16,6 +16,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,10 +38,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import com.celta.launcher.R
 import com.celta.launcher.domain.TelemetrySourceMode
-import com.celta.launcher.audio.LocalMusicPlayer
 import com.celta.launcher.model.VehicleTelemetry
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -50,14 +49,17 @@ private val Panel = Color(0xFF252D34)
 private val Muted = Color(0xFFB9C1C8)
 
 @Composable
-private fun LocalMusicPanel(player: LocalMusicPlayer, compact: Boolean = false) {
-    val tracks by player.tracks.collectAsState()
-    val index by player.currentIndex.collectAsState()
-    val playing by player.isPlaying.collectAsState()
-    val bluetooth by player.bluetoothOutput.collectAsState()
-    val current = tracks.getOrNull(index)
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { player.refreshAsync() }
+private fun LocalMusicPanel(
+    musicState: MusicUiState,
+    onToggleMusic: () -> Unit,
+    onPreviousTrack: () -> Unit,
+    onNextTrack: () -> Unit,
+    onRefreshMusic: () -> Unit,
+    compact: Boolean = false
+) {
+    val tracks = musicState.tracks
+    val current = tracks.getOrNull(musicState.currentIndex)
+    LaunchedEffect(Unit) { onRefreshMusic() }
     Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
         Text(current?.title ?: "Música local", color = Color.White,
             fontSize = if (compact) 17.sp else 22.sp, fontWeight = FontWeight.Bold,
@@ -65,16 +67,16 @@ private fun LocalMusicPanel(player: LocalMusicPlayer, compact: Boolean = false) 
         Text(current?.artist ?: if (tracks.isEmpty()) "Nenhuma faixa encontrada" else "Pronto para tocar",
             color = Muted, fontSize = if (compact) 13.sp else 16.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (bluetooth) "Saída Bluetooth ativa" else "Saída local",
-            color = if (bluetooth) Mint else Muted, fontSize = if (compact) 12.sp else 14.sp)
+        Text(if (musicState.bluetoothOutput) "Saída Bluetooth ativa" else "Saída local",
+            color = if (musicState.bluetoothOutput) Mint else Muted, fontSize = if (compact) 12.sp else 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = player::previous) { Icon(Icons.Rounded.SkipPrevious, "Anterior", tint = Color.White) }
-            Button(onClick = player::toggle, enabled = tracks.isNotEmpty(),
+            IconButton(onClick = onPreviousTrack) { Icon(Icons.Rounded.SkipPrevious, "Anterior", tint = Color.White) }
+            Button(onClick = onToggleMusic, enabled = tracks.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Graphite)) {
-                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproduzir")
+                Icon(if (musicState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproduzir")
             }
-            IconButton(onClick = player::next) { Icon(Icons.Rounded.SkipNext, "Próxima", tint = Color.White) }
-            IconButton(onClick = { scope.launch { player.refreshAsync() } }) { Icon(Icons.Rounded.Refresh, "Atualizar", tint = Mint) }
+            IconButton(onClick = onNextTrack) { Icon(Icons.Rounded.SkipNext, "Próxima", tint = Color.White) }
+            IconButton(onClick = onRefreshMusic) { Icon(Icons.Rounded.Refresh, "Atualizar", tint = Mint) }
         }
     }
 }
@@ -89,7 +91,11 @@ fun SmartLauncherShell(
     onOpenVoice: () -> Unit,
     onOpenTrip: () -> Unit,
     onOpenMaintenance: () -> Unit,
-    musicPlayer: LocalMusicPlayer,
+    musicState: MusicUiState,
+    onToggleMusic: () -> Unit,
+    onPreviousTrack: () -> Unit,
+    onNextTrack: () -> Unit,
+    onRefreshMusic: () -> Unit,
     modifier: Modifier = Modifier,
     overlay: @Composable BoxScope.() -> Unit = {},
     secondaryScreen: @Composable () -> Unit
@@ -183,7 +189,14 @@ fun SmartLauncherShell(
                                 .background(Panel).padding(16.dp), verticalArrangement = Arrangement.Center) {
                                 Text("Sua música", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(10.dp))
-                                LocalMusicPanel(musicPlayer, compact = true)
+                                LocalMusicPanel(
+                                    musicState = musicState,
+                                    onToggleMusic = onToggleMusic,
+                                    onPreviousTrack = onPreviousTrack,
+                                    onNextTrack = onNextTrack,
+                                    onRefreshMusic = onRefreshMusic,
+                                    compact = true
+                                )
                             }
                         }
                     } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap),
@@ -211,13 +224,20 @@ fun SmartLauncherShell(
                             Text("Sua música", color = Color.White, fontSize = if (compact) 26.sp else 34.sp,
                                 fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(20.dp))
-                            LocalMusicPanel(musicPlayer, compact = compact)
+                            LocalMusicPanel(
+                                musicState = musicState,
+                                onToggleMusic = onToggleMusic,
+                                onPreviousTrack = onPreviousTrack,
+                                onNextTrack = onNextTrack,
+                                onRefreshMusic = onRefreshMusic,
+                                compact = compact
+                            )
                         }
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
                         TextButton(onClick = { onSelectTab(AppScreenTab.CLUSTER) }) {
-                            Icon(Icons.Rounded.ArrowBack, null)
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, null)
                             Spacer(Modifier.width(8.dp))
                             Text("Início · ${activeTab.label}", color = Mint)
                         }
@@ -228,7 +248,7 @@ fun SmartLauncherShell(
             if (narrow) Column(Modifier.fillMaxWidth().height(156.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SmartTile("Waze", Icons.Rounded.Navigation, Color(0xFF00A8CE), Modifier.weight(1f)) { openPackage(context, "com.waze") }
-                    SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f)) { musicPlayer.toggle() }
+                    SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), onToggleMusic)
                     SmartTile("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17), Modifier.weight(1f)) { openPackage(context, "com.nwd.radio") }
                 }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -239,7 +259,7 @@ fun SmartLauncherShell(
             } else Row(Modifier.fillMaxWidth().height(if (compact) 100.dp else 148.dp),
                 horizontalArrangement = Arrangement.spacedBy(gap)) {
                 SmartTile("Waze", Icons.Rounded.Navigation, Color(0xFF00A8CE), Modifier.weight(1f)) { openPackage(context, "com.waze") }
-                SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f)) { musicPlayer.toggle() }
+                SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), onToggleMusic)
                 SmartTile("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17), Modifier.weight(1f)) { openPackage(context, "com.nwd.radio") }
                 SmartTile("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59), Modifier.weight(1f)) { openPackage(context, "com.nwd.android.phone") }
                 SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f)) { showApps = true }

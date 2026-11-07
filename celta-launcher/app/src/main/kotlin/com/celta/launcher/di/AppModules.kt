@@ -4,6 +4,8 @@ import com.celta.launcher.audio.AudioAlertManager
 import com.celta.launcher.audio.JarvisCommandRouter
 import com.celta.launcher.audio.JarvisVoiceManager
 import com.celta.launcher.audio.LocalMusicPlayer
+import com.celta.launcher.audio.SpeechRecognitionSource
+import com.celta.launcher.audio.VoskSpeechDataSource
 import com.celta.launcher.data.DefaultTelemetryRepository
 import com.celta.launcher.data.MaintenanceManager
 import com.celta.launcher.data.SerialLineSource
@@ -11,12 +13,17 @@ import com.celta.launcher.data.SettingsStore
 import com.celta.launcher.data.TelemetryJsonParser
 import com.celta.launcher.data.TripComputer
 import com.celta.launcher.data.UsbSerialDataSource
+import com.celta.launcher.domain.MaintenanceRepository
 import com.celta.launcher.domain.SettingsRepository
 import com.celta.launcher.domain.TelemetryRepository
 import com.celta.launcher.domain.TelemetrySimulator
 import com.celta.launcher.domain.TelemetrySourceMode
+import com.celta.launcher.domain.TripCalculator
 import com.celta.launcher.domain.usecase.EvaluateTelemetryAlertsUseCase
+import com.celta.launcher.domain.usecase.GetMaintenanceItemsUseCase
 import com.celta.launcher.domain.usecase.ObserveTelemetryUseCase
+import com.celta.launcher.domain.usecase.ResetMaintenanceItemUseCase
+import com.celta.launcher.domain.usecase.ResetTripUseCase
 import com.celta.launcher.domain.usecase.SimulateTelemetryFaultUseCase
 import com.celta.launcher.domain.usecase.ToggleTelemetrySourceUseCase
 import com.celta.launcher.ui.main.MainScreenViewModel
@@ -61,18 +68,26 @@ val dataModule = module {
         )
     } binds arrayOf(TelemetryRepository::class, TelemetrySimulator::class)
 
-    single { MaintenanceManager(androidContext()) }
-    single { TripComputer(get()) }
-    single { AudioAlertManager(androidContext()) }
+    single { MaintenanceManager(androidContext(), get(named(DISPATCHER_IO))) } binds arrayOf(
+        MaintenanceManager::class,
+        MaintenanceRepository::class
+    )
+    single { TripComputer(get()) } binds arrayOf(
+        TripComputer::class,
+        TripCalculator::class
+    )
+    single { AudioAlertManager(androidContext(), get(named(DISPATCHER_IO))) }
     single { LocalMusicPlayer(androidContext(), get(named(DISPATCHER_IO))) }
     single { JarvisCommandRouter(androidContext(), get(), get(), get()) }
+    single<SpeechRecognitionSource> { VoskSpeechDataSource() }
     single {
         JarvisVoiceManager(
             context = androidContext(),
             commandRouter = get(),
             audioAlertManager = get(),
             scope = get(named(APP_SCOPE)),
-            ioDispatcher = get(named(DISPATCHER_IO))
+            ioDispatcher = get(named(DISPATCHER_IO)),
+            speechSource = get()
         )
     }
 }
@@ -82,6 +97,9 @@ val domainModule = module {
     factory { ToggleTelemetrySourceUseCase(get()) }
     factory { SimulateTelemetryFaultUseCase(get()) }
     factory { EvaluateTelemetryAlertsUseCase() }
+    factory { GetMaintenanceItemsUseCase(get()) }
+    factory { ResetMaintenanceItemUseCase(get()) }
+    factory { ResetTripUseCase(get()) }
 }
 
 val presentationModule = module {

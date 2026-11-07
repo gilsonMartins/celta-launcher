@@ -66,99 +66,87 @@ fun MainScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME &&
-                viewModel.voiceState.value == VoiceAssistantState.PERMISSION_REQUIRED) {
-                viewModel.voiceManager.start()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.retryVoiceIfPermissionRequired()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
-    val sourceMode by viewModel.sourceMode.collectAsStateWithLifecycle()
-    val tripData by viewModel.tripData.collectAsStateWithLifecycle()
-    val activeTab by viewModel.activeTab.collectAsStateWithLifecycle()
-    val car3DConfig by viewModel.car3DConfig.collectAsStateWithLifecycle()
-
-    val showDtc by viewModel.showDtcDialog.collectAsStateWithLifecycle()
-    val showTrip by viewModel.showTripDialog.collectAsStateWithLifecycle()
-    val showMaintenance by viewModel.showMaintenanceDialog.collectAsStateWithLifecycle()
-    val showVoice by viewModel.showVoiceDialog.collectAsStateWithLifecycle()
-    val voiceState by viewModel.voiceState.collectAsStateWithLifecycle()
-    val lastVoiceText by viewModel.lastVoiceText.collectAsStateWithLifecycle()
-    val lastAssistantResponse by viewModel.lastAssistantResponse.collectAsStateWithLifecycle()
-    val showVoiceVisualFeedback by viewModel.showVoiceVisualFeedback.collectAsStateWithLifecycle()
-    val headlightsOn by viewModel.headlightsOn.collectAsStateWithLifecycle()
-    val hazardOn by viewModel.hazardOn.collectAsStateWithLifecycle()
-    val turntableOn by viewModel.turntableOn.collectAsStateWithLifecycle()
-    val activeFaults by viewModel.activeFaults.collectAsStateWithLifecycle()
-    val maintenanceItems by viewModel.maintenanceItems.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
 
     // 1. Diálogos Interativos (Modais)
-    if (showDtc) {
+    if (uiState.showDtcDialog) {
         DtcScannerDialog(
-            faults = activeFaults,
+            faults = uiState.activeFaults,
             onClearFaults = { viewModel.clearFaults() },
             onDismiss = { viewModel.closeDtcDialog() }
         )
     }
 
-    if (showTrip) {
+    if (uiState.showTripDialog) {
         TripEconomyDialog(
-            tripData = tripData,
-            fuelPrice = viewModel.maintenanceManager.fuelPricePerLiter,
+            tripData = uiState.tripData,
+            fuelPrice = uiState.fuelPricePerLiter,
             onResetTrip = { viewModel.resetTrip() },
             onDismiss = { viewModel.closeTripDialog() }
         )
     }
 
-    if (showMaintenance) {
+    if (uiState.showMaintenanceDialog) {
         MaintenanceDialog(
-            odometerKm = viewModel.maintenanceManager.currentOdometerKm,
-            items = maintenanceItems,
-            parkedLocation = viewModel.maintenanceManager.lastParkedLocation,
+            odometerKm = uiState.odometerKm,
+            items = uiState.maintenanceItems,
+            parkedLocation = uiState.parkedLocation,
             onResetItem = { viewModel.resetMaintenanceItem(it) },
             onDismiss = { viewModel.closeMaintenanceDialog() }
         )
     }
 
-    if (showVoice) {
+    if (uiState.showVoiceDialog) {
         JarvisVoiceDialog(
-            voiceState = voiceState,
-            lastHeardText = lastVoiceText,
+            voiceState = uiState.voiceState,
+            lastHeardText = uiState.lastVoiceText,
             onSendCommand = { viewModel.testVoiceCommand(it) },
             onDismiss = { viewModel.closeVoiceDialog() }
         )
     }
 
     SmartLauncherShell(
-        telemetry = telemetry,
-        sourceMode = sourceMode,
-        activeTab = activeTab,
+        telemetry = uiState.telemetry,
+        sourceMode = uiState.sourceMode,
+        activeTab = uiState.activeTab,
         onSelectTab = { viewModel.selectTab(it) },
         onToggleMode = { viewModel.toggleSourceMode() },
         onOpenVoice = { viewModel.openVoiceAssistant() },
         onOpenTrip = { viewModel.openTripDialog() },
         onOpenMaintenance = { viewModel.openMaintenanceDialog() },
-        musicPlayer = viewModel.musicPlayer,
+        musicState = musicUiState,
+        onToggleMusic = { viewModel.toggleMusic() },
+        onPreviousTrack = { viewModel.previousTrack() },
+        onNextTrack = { viewModel.nextTrack() },
+        onRefreshMusic = { viewModel.refreshMusic() },
         modifier = modifier,
         overlay = {
             JarvisVoiceActiveHud(
-                visible = showVoiceVisualFeedback,
-                voiceState = voiceState,
-                lastHeardText = lastVoiceText,
-                lastAssistantResponse = lastAssistantResponse,
+                visible = uiState.showVoiceVisualFeedback,
+                voiceState = uiState.voiceState,
+                lastHeardText = uiState.lastVoiceText,
+                lastAssistantResponse = uiState.lastAssistantResponse,
                 onSendCommand = { viewModel.testVoiceCommand(it) },
                 onDismiss = { viewModel.dismissVoiceVisualFeedback() },
+                microphonePreference = uiState.microphonePreference,
+                onSelectMicrophone = { viewModel.selectMicrophone(it) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp)
             )
         }
     ) {
-        when (activeTab) {
-            AppScreenTab.GARAGE_3D -> VehicleInfoScreen(telemetry)
+        when (uiState.activeTab) {
+            AppScreenTab.GARAGE_3D -> VehicleInfoScreen(uiState.telemetry)
             AppScreenTab.DIAGNOSTICS -> DiagnosticsFuelScreen(
-                telemetry = telemetry, tripData = tripData,
-                activeFaultCount = activeFaults.size,
+                telemetry = uiState.telemetry, tripData = uiState.tripData,
+                activeFaultCount = uiState.activeFaults.size,
                 onOpenDtc = { viewModel.openDtcDialog() },
                 onOpenTrip = { viewModel.openTripDialog() },
                 onOpenMaintenance = { viewModel.openMaintenanceDialog() },
@@ -170,7 +158,7 @@ fun MainScreen(
         }
     }
     // 3. Câmera de ré em tela cheia (sobrepõe tudo enquanto a ré estiver engatada)
-    if (telemetry.isReverse) {
+    if (uiState.telemetry.isReverse) {
         RearCameraScreen(modifier = Modifier.fillMaxSize())
     }
 }

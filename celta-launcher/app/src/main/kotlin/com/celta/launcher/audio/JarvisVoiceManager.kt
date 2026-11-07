@@ -6,9 +6,11 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,9 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.vosk.Model
-import org.vosk.Recognizer
 import org.vosk.android.RecognitionListener
-import org.vosk.android.SpeechService
 import org.vosk.android.StorageService
 import java.io.File
 import java.io.IOException
@@ -48,7 +48,8 @@ class JarvisVoiceManager(
     val commandRouter: JarvisCommandRouter,
     private val audioAlertManager: AudioAlertManager,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val speechSource: SpeechRecognitionSource = VoskSpeechDataSource()
 ) : RecognitionListener {
 
     private val TAG = "JarvisVoiceManager"
@@ -69,7 +70,20 @@ class JarvisVoiceManager(
 
     val lastAssistantResponse: StateFlow<String> = commandRouter.lastAssistantResponse
 
-    private var speechService: SpeechService? = null
+    private var recognitionJob: Job? = null
+    private val micSettings = context.getSharedPreferences("jarvis_microphone", Context.MODE_PRIVATE)
+    private val _microphonePreference = MutableStateFlow(micSettings.getInt("input", 0).coerceIn(0, 2))
+    val microphonePreference: StateFlow<Int> = _microphonePreference.asStateFlow()
+
+    fun selectMicrophone(preference: Int) {
+        val selected = preference.coerceIn(0, 2)
+        if (selected == _microphonePreference.value) return
+        _microphonePreference.value = selected
+        micSettings.edit().putInt("input", selected).apply()
+        recognitionJob?.cancel()
+        recognitionJob = null
+        startListening()
+    }
     private var model: Model? = null
 
     // Controle de estado de escuta ativa vs passiva
@@ -103,7 +117,7 @@ class JarvisVoiceManager(
                 _assistantState.value = VoiceAssistantState.SPEAKING
                 mainHandler.post {
                     try {
-                        speechService?.setPause(true)
+                        speechSource.setPaused(true)
                         Log.d(TAG, "SpeechService pausado - Jarvis falando.")
                     } catch (e: Exception) {
                         Log.w(TAG, "Falha ao pausar SpeechService: ${e.message}")
@@ -119,7 +133,7 @@ class JarvisVoiceManager(
                         _assistantState.value = VoiceAssistantState.LISTENING
                     }
                     try {
-                        speechService?.setPause(false)
+                        speechSource.setPaused(false)
                         Log.d(TAG, "SpeechService retomado - microfone liberado.")
                     } catch (e: Exception) {
                         Log.w(TAG, "Falha ao retomar SpeechService: ${e.message}")
@@ -211,29 +225,40 @@ class JarvisVoiceManager(
             start()
             return
         }
-        try {
-            if (speechService == null) {
-                // O vocabulário restrito anterior excluía confirmações e palavras comuns.
-                // O modelo completo reconhece frases naturais; o roteador valida intenções.
-                val recognizer = Recognizer(currentModel, 16000.0f)
-                speechService = SpeechService(recognizer, 16000.0f).apply {
-                    startListening(this@JarvisVoiceManager)
-                }
-            }
+        if (recognitionJob?.isActive == true) {
             _assistantState.value = VoiceAssistantState.LISTENING
-            Log.i(TAG, "Jarvis escuta em background ativa!")
-        } catch (e: Exception) {
-            Log.e(TAG, "Falha ao iniciar SpeechService", e)
-            _assistantState.value = VoiceAssistantState.ERROR
+            return
+        }
+        _assistantState.value = VoiceAssistantState.LISTENING
+        recognitionJob = scope.launch {
+            try {
+                speechSource.recognitionEvents(currentModel).collect { event ->
+                    when (event) {
+                        VoskSpeechEvent.ListeningStarted -> {
+                            _assistantState.value = VoiceAssistantState.LISTENING
+                            Log.i(TAG, "Jarvis escuta em background ativa!")
+                        }
+                        is VoskSpeechEvent.Partial -> onPartialResult(event.hypothesisJson)
+                        is VoskSpeechEvent.Result -> onResult(event.hypothesisJson)
+                        is VoskSpeechEvent.FinalResult -> onFinalResult(event.hypothesisJson)
+                        is VoskSpeechEvent.Error -> onError(event.exception)
+                        VoskSpeechEvent.Timeout -> onTimeout()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Falha ao iniciar SpeechService", e)
+                _assistantState.value = VoiceAssistantState.ERROR
+            }
         }
     }
 
     fun stop() {
         stopped = true
         mainHandler.removeCallbacksAndMessages(null)
-        speechService?.stop()
-        speechService?.shutdown()
-        speechService = null
+        recognitionJob?.cancel()
+        recognitionJob = null
         model?.close()
         model = null
         _assistantState.value = VoiceAssistantState.UNINITIALIZED
@@ -325,13 +350,8 @@ class JarvisVoiceManager(
 
     override fun onError(exception: java.lang.Exception?) {
         Log.e(TAG, "Erro durante reconhecimento de áudio", exception)
-        try {
-            speechService?.stop()
-            speechService?.shutdown()
-        } catch (e: Exception) {
-            Log.w(TAG, "Falha ao liberar SpeechService após erro: ${e.message}")
-        }
-        speechService = null
+        recognitionJob?.cancel()
+        recognitionJob = null
         if (!stopped && errorRetryCount < 3) {
             errorRetryCount++
             _assistantState.value = VoiceAssistantState.PROCESSING
@@ -346,6 +366,8 @@ class JarvisVoiceManager(
     override fun onTimeout() {
         errorRetryCount = 0
         Log.d(TAG, "Vosk timeout - reiniciando escuta contínua")
+        recognitionJob?.cancel()
+        recognitionJob = null
         startListening()
     }
 

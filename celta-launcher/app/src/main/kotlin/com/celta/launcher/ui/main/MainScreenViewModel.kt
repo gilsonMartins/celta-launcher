@@ -8,6 +8,7 @@ import com.celta.launcher.audio.JarvisClip
 import com.celta.launcher.audio.JarvisCommandRouter
 import com.celta.launcher.audio.JarvisVoiceManager
 import com.celta.launcher.audio.LocalMusicPlayer
+import com.celta.launcher.audio.VoiceAssistantState
 import com.celta.launcher.data.MaintenanceItem
 import com.celta.launcher.data.MaintenanceManager
 import com.celta.launcher.data.ParkedLocation
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
@@ -89,6 +91,7 @@ class MainScreenViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), repository.connectionState.value)
 
     val tripData: StateFlow<TripData> = tripComputer.tripData
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), tripComputer.tripData.value)
 
     // Aba ativa do aplicativo reformulado (Cluster | Garagem 3D | Diagnóstico)
     private val _activeTab = MutableStateFlow(
@@ -99,7 +102,8 @@ class MainScreenViewModel(
 
     // Configuração 3D do Celta sincronizada entre a Garagem 3D e o Cluster
     private val _car3DConfig = MutableStateFlow(settings.loadCar3DConfig())
-    val car3DConfig: StateFlow<Car3DConfiguration> = _car3DConfig.asStateFlow()
+    val car3DConfig: StateFlow<Car3DConfiguration> = _car3DConfig
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), _car3DConfig.value)
 
     // Diálogos interativos
     private val _activeFaults = MutableStateFlow<List<DtcFault>>(DtcDatabase.getSampleFaults())
@@ -117,14 +121,22 @@ class MainScreenViewModel(
     private val _showVoiceDialog = MutableStateFlow(false)
     val showVoiceDialog: StateFlow<Boolean> = _showVoiceDialog.asStateFlow()
 
-    val voiceState = voiceManager.assistantState
-    val lastVoiceText = voiceManager.lastRecognizedText
+    val voiceState: StateFlow<VoiceAssistantState> = voiceManager.assistantState
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.assistantState.value)
+
+    val lastVoiceText: StateFlow<String> = voiceManager.lastRecognizedText
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRecognizedText.value)
 
     private val _maintenanceItems = MutableStateFlow(maintenanceManager.getMaintenanceItems())
     val maintenanceItems: StateFlow<List<MaintenanceItem>> = _maintenanceItems.asStateFlow()
 
-    val lastAssistantResponse = commandRouter.lastAssistantResponse
-    val showVoiceVisualFeedback = voiceManager.showVisualFeedback
+    val lastAssistantResponse: StateFlow<String> = commandRouter.lastAssistantResponse
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), commandRouter.lastAssistantResponse.value)
+
+    val showVoiceVisualFeedback: StateFlow<Boolean> = voiceManager.showVisualFeedback
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.showVisualFeedback.value)
+
+    private val _microphonePreference = MutableStateFlow(voiceManager.microphonePreference.value)
 
     init {
         commandRouter.actionListener = this
@@ -139,6 +151,10 @@ class MainScreenViewModel(
             ?.let { runCatching { TelemetrySourceMode.valueOf(it) }.getOrNull() }
             ?.takeIf { it != repository.sourceMode.value }
             ?.let { repository.setSourceMode(it) }
+
+        voiceManager.microphonePreference
+            .onEach { _microphonePreference.value = it }
+            .launchIn(viewModelScope)
 
         // Persistência com debounce: sliders da garagem 3D emitem muitas vezes/s (Regra 04, Art. II)
         _car3DConfig.drop(1).debounce(PERSIST_DEBOUNCE_MS)
@@ -166,6 +182,106 @@ class MainScreenViewModel(
             .flowOn(defaultDispatcher)
             .launchIn(viewModelScope)
     }
+
+    val uiState: StateFlow<LauncherUiState> = combine(
+        combine(telemetry, sourceMode, connectionState, tripData) { tel, mode, conn, trip ->
+             { base: LauncherUiState ->
+                base.copy(
+                    telemetry = tel,
+                    sourceMode = mode,
+                    connectionState = conn,
+                    tripData = trip
+                )
+            }
+        },
+        combine(_activeTab, car3DConfig, _activeFaults, _maintenanceItems) { tab, cfg, faults, maint ->
+            { base: LauncherUiState ->
+                base.copy(
+                    activeTab = tab,
+                    car3DConfig = cfg,
+                    activeFaults = faults,
+                    maintenanceItems = maint,
+                    odometerKm = maintenanceManager.currentOdometerKm,
+                    fuelPricePerLiter = maintenanceManager.fuelPricePerLiter,
+                    parkedLocation = maintenanceManager.lastParkedLocation
+                )
+            }
+        },
+        combine(_showDtcDialog, _showTripDialog, _showMaintenanceDialog, _showVoiceDialog) { dtc, trip, maint, voice ->
+            { base: LauncherUiState ->
+                base.copy(
+                    showDtcDialog = dtc,
+                    showTripDialog = trip,
+                    showMaintenanceDialog = maint,
+                    showVoiceDialog = voice
+                )
+            }
+        },
+        combine(voiceState, lastVoiceText, lastAssistantResponse, showVoiceVisualFeedback) { vState, vText, vResp, vFeedback ->
+            { base: LauncherUiState ->
+                base.copy(
+                    voiceState = vState,
+                    lastVoiceText = vText,
+                    lastAssistantResponse = vResp,
+                    showVoiceVisualFeedback = vFeedback
+                )
+            }
+        },
+        combine(_headlightsOn, _hazardOn, _turntableOn, _microphonePreference) { head, haz, turn, mic ->
+            { base: LauncherUiState ->
+                base.copy(
+                    headlightsOn = head,
+                    hazardOn = haz,
+                    turntableOn = turn,
+                    microphonePreference = mic
+                )
+            }
+        }
+    ) { g1, g2, g3, g4, g5 ->
+        g5(g4(g3(g2(g1(LauncherUiState())))))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        LauncherUiState(
+            telemetry = telemetry.value,
+            sourceMode = repository.sourceMode.value,
+            connectionState = repository.connectionState.value,
+            tripData = tripComputer.tripData.value,
+            activeTab = _activeTab.value,
+            car3DConfig = _car3DConfig.value,
+            activeFaults = _activeFaults.value,
+            maintenanceItems = _maintenanceItems.value,
+            odometerKm = maintenanceManager.currentOdometerKm,
+            fuelPricePerLiter = maintenanceManager.fuelPricePerLiter,
+            parkedLocation = maintenanceManager.lastParkedLocation,
+            showDtcDialog = _showDtcDialog.value,
+            showTripDialog = _showTripDialog.value,
+            showMaintenanceDialog = _showMaintenanceDialog.value,
+            showVoiceDialog = _showVoiceDialog.value,
+            voiceState = voiceManager.assistantState.value,
+            lastVoiceText = voiceManager.lastRecognizedText.value,
+            lastAssistantResponse = commandRouter.lastAssistantResponse.value,
+            showVoiceVisualFeedback = voiceManager.showVisualFeedback.value,
+            headlightsOn = _headlightsOn.value,
+            hazardOn = _hazardOn.value,
+            turntableOn = _turntableOn.value,
+            microphonePreference = _microphonePreference.value
+        )
+    )
+
+    val musicUiState: StateFlow<MusicUiState> = combine(
+        musicPlayer.tracks,
+        musicPlayer.currentIndex,
+        musicPlayer.isPlaying,
+        musicPlayer.bluetoothOutput
+    ) { tracks, currentIndex, isPlaying, bluetoothOutput ->
+        MusicUiState(
+            tracks = tracks,
+            currentIndex = currentIndex,
+            isPlaying = isPlaying,
+            bluetoothOutput = bluetoothOutput
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MusicUiState())
 
     private fun dispatchAlert(alert: TelemetryAlert) = when (alert) {
         TelemetryAlert.VehicleNoResponse -> audioAlertManager.checkVehicleNoResponse()
@@ -259,6 +375,37 @@ class MainScreenViewModel(
 
     fun dismissVoiceVisualFeedback() {
         voiceManager.dismissVisualFeedback()
+    }
+
+    fun selectMicrophone(preference: Int) {
+        voiceManager.selectMicrophone(preference)
+        _microphonePreference.value = voiceManager.microphonePreference.value
+    }
+
+    fun retryVoiceIfPermissionRequired() {
+        if (voiceState.value == VoiceAssistantState.PERMISSION_REQUIRED ||
+            voiceManager.assistantState.value == VoiceAssistantState.PERMISSION_REQUIRED
+        ) {
+            voiceManager.start()
+        }
+    }
+
+    fun toggleMusic() {
+        musicPlayer.toggle()
+    }
+
+    fun nextTrack() {
+        musicPlayer.next()
+    }
+
+    fun previousTrack() {
+        musicPlayer.previous()
+    }
+
+    fun refreshMusic() {
+        viewModelScope.launch {
+            musicPlayer.refreshAsync()
+        }
     }
 
     fun toggleHeadlights() { _headlightsOn.value = !_headlightsOn.value }

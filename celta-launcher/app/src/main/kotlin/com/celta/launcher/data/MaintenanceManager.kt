@@ -3,6 +3,10 @@ package com.celta.launcher.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.Immutable
+import com.celta.launcher.domain.MaintenanceRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Immutable
 data class MaintenanceItem(
@@ -29,19 +33,22 @@ data class ParkedLocation(
     val addressHint: String = "Último local de ignição desligada"
 )
 
-class MaintenanceManager(context: Context) {
+class MaintenanceManager(
+    context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) : MaintenanceRepository {
 
     private val prefs: SharedPreferences = context.getSharedPreferences("celta_maintenance_prefs", Context.MODE_PRIVATE)
 
-    var currentOdometerKm: Int
+    override var currentOdometerKm: Int
         get() = prefs.getInt("pref_odometer_km", 142500)
         set(value) = prefs.edit().putInt("pref_odometer_km", value).apply()
 
-    var fuelPricePerLiter: Float
+    override var fuelPricePerLiter: Float
         get() = prefs.getFloat("pref_fuel_price", 5.89f)
         set(value) = prefs.edit().putFloat("pref_fuel_price", value).apply()
 
-    var lastParkedLocation: ParkedLocation?
+    override var lastParkedLocation: ParkedLocation?
         get() {
             val lat = prefs.getFloat("pref_park_lat", 0f).toDouble()
             val lng = prefs.getFloat("pref_park_lng", 0f).toDouble()
@@ -60,7 +67,7 @@ class MaintenanceManager(context: Context) {
             edit.apply()
         }
 
-    fun getMaintenanceItems(): List<MaintenanceItem> {
+    override fun getMaintenanceItems(): List<MaintenanceItem> {
         val odo = currentOdometerKm
         val lastOleo = prefs.getInt("maint_oleo_last", 140000)
         val lastCorreia = prefs.getInt("maint_correia_last", 120000)
@@ -75,8 +82,16 @@ class MaintenanceManager(context: Context) {
         )
     }
 
-    fun resetMaintenance(id: String) {
+    override fun resetMaintenance(id: String) {
         val odo = currentOdometerKm
         prefs.edit().putInt("maint_${id}_last", odo).apply()
+    }
+
+    override suspend fun resetMaintenanceAsync(id: String) = withContext(ioDispatcher) {
+        resetMaintenance(id)
+    }
+
+    override suspend fun saveParkedLocationAsync(location: ParkedLocation?) = withContext(ioDispatcher) {
+        lastParkedLocation = location
     }
 }
