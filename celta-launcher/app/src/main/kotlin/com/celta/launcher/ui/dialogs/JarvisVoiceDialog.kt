@@ -46,6 +46,9 @@ data class QuickVoiceCommand(
 fun JarvisVoiceDialog(
     voiceState: VoiceAssistantState,
     lastHeardText: String,
+    rawHypothesis: String = "",
+    diagnostic: String = "idle",
+    commandHistory: List<String> = emptyList(),
     onSendCommand: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -137,6 +140,25 @@ fun JarvisVoiceDialog(
                             fontSize = 12.sp,
                             color = Color(0xFFE0E0E0)
                         )
+                    }
+                }
+
+                if (diagnostic != "idle" || rawHypothesis.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF171D2A), RoundedCornerShape(8.dp))
+                            .padding(10.dp)
+                    ) {
+                        Text("DIAGNÓSTICO", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = stateColor)
+                        Text("Estado: $diagnostic", fontSize = 11.sp, color = Color.LightGray)
+                        if (rawHypothesis.isNotBlank()) {
+                            Text("Hipótese: $rawHypothesis", fontSize = 11.sp, color = Color.LightGray, maxLines = 2)
+                        }
+                        if (commandHistory.isNotEmpty()) {
+                            Text("Comandos: ${commandHistory.takeLast(3).joinToString(" · ")}", fontSize = 10.sp, color = Color.Gray, maxLines = 2)
+                        }
                     }
                 }
 

@@ -95,6 +95,9 @@ fun MainScreen(
         JarvisVoiceDialog(
             voiceState = uiState.voiceState,
             lastHeardText = uiState.lastVoiceText,
+            rawHypothesis = uiState.lastVoiceHypothesis,
+            diagnostic = uiState.voiceDiagnostic,
+            commandHistory = uiState.voiceCommandHistory,
             onSendCommand = { viewModel.testVoiceCommand(it) },
             onDismiss = { viewModel.closeVoiceDialog() }
         )

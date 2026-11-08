@@ -138,6 +138,15 @@ class MainScreenViewModel(
     val lastVoiceText: StateFlow<String> = voiceManager.lastRecognizedText
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRecognizedText.value)
 
+    val lastVoiceHypothesis: StateFlow<String> = voiceManager.lastRawHypothesis
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRawHypothesis.value)
+
+    val voiceDiagnostic: StateFlow<String> = voiceManager.lastRecognitionDiagnostic
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRecognitionDiagnostic.value)
+
+    val voiceCommandHistory: StateFlow<List<String>> = voiceManager.commandHistory
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.commandHistory.value)
+
     private val _maintenanceItems = MutableStateFlow(getMaintenanceItems())
     val maintenanceItems: StateFlow<List<MaintenanceItem>> = _maintenanceItems.asStateFlow()
 
@@ -251,13 +260,28 @@ class MainScreenViewModel(
                 )
             }
         },
-        combine(voiceState, lastVoiceText, lastAssistantResponse, showVoiceVisualFeedback) { vState, vText, vResp, vFeedback ->
+        combine(
+            combine(voiceState, lastVoiceText, lastVoiceHypothesis, voiceDiagnostic) { vState, vText, vHypothesis, diagnostic ->
+                arrayOf(vState, vText, vHypothesis, diagnostic)
+            },
+            combine(voiceCommandHistory, lastAssistantResponse, showVoiceVisualFeedback) { history, vResp, vFeedback ->
+                Triple(history, vResp, vFeedback)
+            }
+        ) { voice, extras ->
+            @Suppress("UNCHECKED_CAST")
+            val vState = voice[0] as VoiceAssistantState
+            val vText = voice[1] as String
+            val vHypothesis = voice[2] as String
+            val diagnostic = voice[3] as String
             { base: LauncherUiState ->
                 base.copy(
                     voiceState = vState,
                     lastVoiceText = vText,
-                    lastAssistantResponse = vResp,
-                    showVoiceVisualFeedback = vFeedback
+                    lastVoiceHypothesis = vHypothesis,
+                    voiceDiagnostic = diagnostic,
+                    voiceCommandHistory = extras.first,
+                    lastAssistantResponse = extras.second,
+                    showVoiceVisualFeedback = extras.third
                 )
             }
         },
@@ -294,6 +318,9 @@ class MainScreenViewModel(
             showVoiceDialog = _showVoiceDialog.value,
             voiceState = voiceManager.assistantState.value,
             lastVoiceText = voiceManager.lastRecognizedText.value,
+            lastVoiceHypothesis = voiceManager.lastRawHypothesis.value,
+            voiceDiagnostic = voiceManager.lastRecognitionDiagnostic.value,
+            voiceCommandHistory = voiceManager.commandHistory.value,
             lastAssistantResponse = commandRouter.lastAssistantResponse.value,
             showVoiceVisualFeedback = voiceManager.showVisualFeedback.value,
             headlightsOn = _headlightsOn.value,
