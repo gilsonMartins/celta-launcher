@@ -1,21 +1,21 @@
 package com.celta.launcher.audio
 
-import android.content.ContentUris
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioManager
-import android.media.MediaPlayer
-import android.provider.MediaStore
-import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
+/** Bluetooth-only player. Local MediaStore files are intentionally never scanned or opened. */
 @Immutable
 data class LocalTrack(val id: Long, val title: String, val artist: String, val uri: android.net.Uri)
 
@@ -24,7 +24,8 @@ class LocalMusicPlayer(
     context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
-    private val appContext = context.applicationContext
+    private val gateway = NwdBluetoothGateway(context)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val _tracks = MutableStateFlow<List<LocalTrack>>(emptyList())
     val tracks: StateFlow<List<LocalTrack>> = _tracks.asStateFlow()
     private val _currentIndex = MutableStateFlow(-1)
@@ -33,112 +34,85 @@ class LocalMusicPlayer(
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
     private val _bluetoothOutput = MutableStateFlow(false)
     val bluetoothOutput: StateFlow<Boolean> = _bluetoothOutput.asStateFlow()
+    private val _connected = MutableStateFlow(false)
+    val bluetoothConnected: StateFlow<Boolean> = _connected.asStateFlow()
+    private var autoplayPending = false
+    private var autoplayAttempts = 0
+    private var nextAttemptAt = 0L
+    private var released = false
 
-    private var player: MediaPlayer? = null
-    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-
-    suspend fun refreshAsync() = withContext(ioDispatcher) {
-        refresh()
+    init {
+        gateway.start()
+        scope.launch {
+            while (isActive) {
+                refreshBluetooth()
+                delay(1_000)
+            }
+        }
     }
 
-    fun refresh() {
-        refreshBluetoothRoute()
-        val result = runCatching {
-            val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-            val projection = arrayOf(
-                MediaStore.Audio.Media._ID,
-                MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST
-            )
-            appContext.contentResolver.query(
-                collection, projection,
-                "${MediaStore.Audio.Media.IS_MUSIC} != 0", null,
-                "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
-            )?.use { cursor ->
-                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-                val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-                buildList {
-                    while (cursor.moveToNext()) {
-                        val id = cursor.getLong(idColumn)
-                        add(LocalTrack(
-                            id = id,
-                            title = cursor.getString(titleColumn).orEmpty().ifBlank { "Faixa sem título" },
-                            artist = cursor.getString(artistColumn).orEmpty().ifBlank { "Artista desconhecido" },
-                            uri = ContentUris.withAppendedId(collection, id)
-                        ))
-                    }
-                }
-            }.orEmpty()
-        }.getOrElse {
-            Log.w(TAG, "Não foi possível ler músicas locais", it)
-            emptyList()
+    suspend fun refreshAsync() = refreshBluetooth()
+    fun refresh() { if (!released) scope.launch { refreshBluetooth() } }
+
+    private suspend fun refreshBluetooth() {
+        if (released) return
+        val state = runCatching { gateway.snapshot() }
+            .getOrDefault(BluetoothMusicState(BluetoothMusicConnection.UNAVAILABLE))
+        val wasConnected = _connected.value
+        _connected.value = state.connected
+        _bluetoothOutput.value = state.connected
+        _isPlaying.value = state.isPlaying
+        if (state.connected && !wasConnected) {
+            autoplayPending = true
+            autoplayAttempts = 0
+            nextAttemptAt = System.currentTimeMillis() + 1_000
         }
-        _tracks.value = result
-        if (_currentIndex.value >= result.size) _currentIndex.value = -1
+        if (!state.connected) autoplayPending = false
+        if (autoplayPending && state.canControl && !state.isPlaying &&
+            System.currentTimeMillis() >= nextAttemptAt) {
+            if (autoplayAttempts++ < 3) {
+                nextAttemptAt = System.currentTimeMillis() + 2_500
+                if (gateway.send(BluetoothMusicCommand.PLAY)) _isPlaying.value = true
+            } else autoplayPending = false
+        }
     }
 
     fun toggle() {
-        if (player?.isPlaying == true) pause() else playCurrentOrFirst()
-    }
-
-    fun playCurrentOrFirst() {
-        if (_tracks.value.isEmpty()) return
-        val index = _currentIndex.value.takeIf { it in _tracks.value.indices } ?: 0
-        play(index)
-    }
-
-    fun play(index: Int) {
-        val track = _tracks.value.getOrNull(index) ?: return
-        runCatching {
-            refreshBluetoothRoute()
-            player?.release()
-            player = MediaPlayer().apply {
-                setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build())
-                setDataSource(appContext, track.uri)
-                setOnCompletionListener { next() }
-                setOnErrorListener { _, _, _ -> _isPlaying.value = false; true }
-                prepare()
-                start()
+        if (!_connected.value) return
+        scope.launch {
+            refreshBluetooth()
+            val command = if (_isPlaying.value) BluetoothMusicCommand.PAUSE
+                else BluetoothMusicCommand.PLAY
+            if (gateway.send(command)) {
+                _isPlaying.value = command == BluetoothMusicCommand.PLAY
+                autoplayPending = false
             }
-            _currentIndex.value = index
-            _isPlaying.value = true
-        }.onFailure {
-            Log.e(TAG, "Falha ao reproduzir ${track.title}", it)
-            _isPlaying.value = false
         }
     }
 
+    fun playCurrentOrFirst() = play()
+    fun play() {
+        if (_connected.value) scope.launch {
+            if (gateway.send(BluetoothMusicCommand.PLAY)) {
+                _isPlaying.value = true
+                autoplayPending = false
+            }
+        }
+    }
     fun pause() {
-        player?.pause()
-        _isPlaying.value = false
+        autoplayPending = false
+        if (_connected.value) scope.launch {
+            if (gateway.send(BluetoothMusicCommand.PAUSE)) _isPlaying.value = false
+        }
     }
-
-    fun next() {
-        val size = _tracks.value.size
-        if (size == 0) return
-        play((_currentIndex.value + 1).mod(size))
-    }
-
-    fun previous() {
-        val size = _tracks.value.size
-        if (size == 0) return
-        play((_currentIndex.value - 1 + size).mod(size))
-    }
+    fun next() { if (_connected.value) scope.launch { gateway.send(BluetoothMusicCommand.NEXT) } }
+    fun previous() { if (_connected.value) scope.launch { gateway.send(BluetoothMusicCommand.PREVIOUS) } }
+    fun openBluetoothSettings() { gateway.openSettings() }
 
     fun release() {
-        player?.release()
-        player = null
-        _isPlaying.value = false
-    }
-
-    private companion object { const val TAG = "LocalMusicPlayer" }
-
-    @Suppress("DEPRECATION")
-    private fun refreshBluetoothRoute() {
-        _bluetoothOutput.value = runCatching { audioManager.isBluetoothA2dpOn }.getOrDefault(false)
+        if (released) return
+        released = true
+        scope.cancel()
+        gateway.release()
     }
 }

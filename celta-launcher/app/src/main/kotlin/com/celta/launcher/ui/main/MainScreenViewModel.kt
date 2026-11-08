@@ -279,13 +279,15 @@ class MainScreenViewModel(
         musicPlayer.tracks,
         musicPlayer.currentIndex,
         musicPlayer.isPlaying,
-        musicPlayer.bluetoothOutput
-    ) { tracks, currentIndex, isPlaying, bluetoothOutput ->
+        musicPlayer.bluetoothOutput,
+        musicPlayer.bluetoothConnected
+    ) { tracks, currentIndex, isPlaying, bluetoothOutput, bluetoothConnected ->
         MusicUiState(
             tracks = tracks,
             currentIndex = currentIndex,
             isPlaying = isPlaying,
-            bluetoothOutput = bluetoothOutput
+            bluetoothOutput = bluetoothOutput,
+            bluetoothConnected = bluetoothConnected
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MusicUiState())
 
@@ -457,6 +459,7 @@ class MainScreenViewModel(
         // Serviços são singletons Koin (ciclo de vida do processo); aqui só desacoplamos o VM.
         if (commandRouter.actionListener === this) commandRouter.actionListener = null
         voiceManager.stop()
+        musicPlayer.release()
     }
 
     private companion object {
