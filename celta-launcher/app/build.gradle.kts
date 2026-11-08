@@ -11,8 +11,11 @@ android {
     applicationId = "com.celta.launcher"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    // Versão única vinda de /version.txt (gerenciada pelo release-please)
+    val appVersion = rootProject.file("../version.txt").readText().trim()
+    val (vMajor, vMinor, vPatch) = appVersion.split(".").map { it.toInt() }
+    versionCode = vMajor * 10000 + vMinor * 100 + vPatch
+    versionName = appVersion
   }
 
   buildTypes {
@@ -84,7 +87,7 @@ dependencies {
   testImplementation(libs.mockk)
   testImplementation(libs.turbine)
   testImplementation(libs.koin.test)
-  testImplementation("org.json:json:20240303")
+  testImplementation("org.json:json:20260814")
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)
@@ -105,6 +108,6 @@ dependencies {
   implementation(libs.usb.serial.android)
 
   // Vosk Offline Speech Recognition
-  implementation("com.alphacephei:vosk-android:0.3.47")
-  implementation("net.java.dev.jna:jna:5.13.0@aar")
+  implementation("net.java.dev.jna:jna:5.19.1@aar")
+  implementation("com.alphacephei:vosk-android:0.3.75")
 }
