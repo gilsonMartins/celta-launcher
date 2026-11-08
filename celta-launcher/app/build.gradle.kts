@@ -11,8 +11,11 @@ android {
     applicationId = "com.celta.launcher"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    // Versão única vinda de /version.txt (gerenciada pelo release-please)
+    val appVersion = rootProject.file("../version.txt").readText().trim()
+    val (vMajor, vMinor, vPatch) = appVersion.split(".").map { it.toInt() }
+    versionCode = vMajor * 10000 + vMinor * 100 + vPatch
+    versionName = appVersion
   }
 
   buildTypes {

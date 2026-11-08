@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Gate local: nenhum commit nasce sem passar pelo CI (lint + testes + build).
+# Mudanças só de documentação/CI/scripts não disparam o Gradle.
+ROOT="$(git rev-parse --show-toplevel)"
+. "$ROOT/scripts/policy/branch-policy.sh"
+
+BRANCH="$(git symbolic-ref --short HEAD 2>/dev/null || echo detached)"
+
+# 1) proíbe commit direto em branches protegidas (exceto o commit de preparo da release)
+if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "develop" ]; then
+  if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+    echo "✖ Commit direto em '$BRANCH' proibido. Crie feat/*, fix/*, chore/* ou hotfix/*." >&2
+    exit 1
+  fi
+fi
+# 2) nome da branch
+if [ "$BRANCH" != "detached" ]; then check_name "$BRANCH" || exit 1; fi
+
+# 3) CI local, só se houver código do app no commit
+if git diff --cached --name-only | grep -Eq '^(celta-launcher/|version\.txt)'; then
+  [ "${SKIP_CI:-0}" = "1" ] && { echo "⚠ SKIP_CI=1: CI local ignorado"; exit 0; }
+  "$ROOT/scripts/ci-local.sh" || { echo "✖ CI local falhou: commit bloqueado." >&2; exit 1; }
+else
+  echo "ℹ Sem alterações em celta-launcher/: CI local dispensado."
+fi

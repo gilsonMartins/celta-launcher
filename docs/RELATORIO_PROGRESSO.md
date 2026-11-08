@@ -1,4 +1,4 @@
-# 🚗 Celta Launcher & Telemetria OBD2 — Relatório de Progresso
+﻿# 🚗 Celta Launcher & Telemetria OBD2 — Relatório de Progresso
 
 > **Atualizado em:** 08/11/2026 · **Veículo:** Chevrolet Celta 2010 1.0 Flex · **Central:** ADAK K2401 (Allwinner `ceres_b3`, Android 10, 2 GB RAM, root)
 
@@ -83,9 +83,9 @@ flowchart LR
 ### 3.2 Central ADAK K2401 — scripts PowerShell (ADB/root)
 | Script | Função |
 |---|---|
-| [extrair_apks.ps1](extrair_apks.ps1) | Backup de todos os APKs da central em `extracted_apks/` |
-| [otimizar_adak.ps1](otimizar_adak.ps1) | Desativa serviços desnecessários e melhora desempenho/RAM |
-| [restaurar_adak.ps1](restaurar_adak.ps1) | Reverte as otimizações (restauração de fábrica) |
+| [extrair_apks.ps1](../scripts/extrair_apks.ps1) | Backup de todos os APKs da central em `extracted_apks/` |
+| [otimizar_adak.ps1](../scripts/otimizar_adak.ps1) | Desativa serviços desnecessários e melhora desempenho/RAM |
+| [restaurar_adak.ps1](../scripts/restaurar_adak.ps1) | Reverte as otimizações (restauração de fábrica) |
 
 APKs NWD analisados (Clean-Room, apenas como especificação): `com.nwd.can.setting`, `com.nwd.backcar`, `com.nwd.android.phone`, `com.nwd.audioset`, `com.bt.bc03` entre outros.
 

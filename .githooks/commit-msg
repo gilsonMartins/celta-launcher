@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Conventional Commits obrigatório (alimenta o cálculo de versão).
+MSG="$(head -n1 "$1")"
+case "$MSG" in Merge\ *|Revert\ *) exit 0 ;; esac
+if ! echo "$MSG" | grep -Eq '^(feat|fix|docs|chore|refactor|perf|test|ci|build|hotfix|release)(\([a-z0-9-]+\))?!?: .{3,}'; then
+  echo "✖ Mensagem fora do padrão Conventional Commits." >&2
+  echo "  Ex.: feat(dtc): adiciona leitura de falhas   |   fix: corrige crash na serial" >&2
+  exit 1
+fi
