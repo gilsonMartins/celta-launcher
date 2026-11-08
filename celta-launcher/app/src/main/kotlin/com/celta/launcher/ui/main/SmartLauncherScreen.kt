@@ -47,6 +47,7 @@ private val Mint = Color(0xFF78EDBD)
 private val Graphite = Color(0xFF171C21)
 private val Panel = Color(0xFF252D34)
 private val Muted = Color(0xFFB9C1C8)
+private const val SafeDrivingSpeedKmh = 10f
 
 @Composable
 private fun LocalMusicPanel(
@@ -96,6 +97,7 @@ fun SmartLauncherShell(
     onPreviousTrack: () -> Unit,
     onNextTrack: () -> Unit,
     onRefreshMusic: () -> Unit,
+    onBlockedAction: () -> Unit = {},
     modifier: Modifier = Modifier,
     overlay: @Composable BoxScope.() -> Unit = {},
     secondaryScreen: @Composable () -> Unit
@@ -103,10 +105,11 @@ fun SmartLauncherShell(
     val context = LocalContext.current
     var showApps by remember { mutableStateOf(false) }
     val demo = sourceMode == TelemetrySourceMode.MOCK_DEMO
+    val safeDriving = telemetry.hasFreshReading() && (telemetry.speed ?: 0f) >= SafeDrivingSpeedKmh
     BackHandler(enabled = activeTab != AppScreenTab.CLUSTER && !showApps) {
         onSelectTab(AppScreenTab.CLUSTER)
     }
-    if (showApps) AppLibrary(
+    if (showApps && !safeDriving) AppLibrary(
         onDismiss = { showApps = false },
         onSelectTab = { showApps = false; onSelectTab(it) },
         onOpenTrip = { showApps = false; onOpenTrip() },
@@ -150,6 +153,16 @@ fun SmartLauncherShell(
                         if (telemetry.volt != null && telemetry.isBatteryLow) Color(0xFFFFAE80) else Mint, compact)
                 }
             }
+            if (safeDriving) {
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0xFF4A3820), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xFFFFD58F), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("MODO SEGURO · ações detalhadas bloqueadas acima de ${SafeDrivingSpeedKmh.toInt()} km/h", color = Color(0xFFFFE5B5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (narrow) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -181,7 +194,7 @@ fun SmartLauncherShell(
                                 Text(telemetry.rpm?.let { "${it.toInt()} rpm" } ?: "— rpm", color = Muted, fontSize = 20.sp)
                             }
                             Box(Modifier.weight(1.15f).fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                                .clickable { onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
+                                .clickable(enabled = !safeDriving) { if (safeDriving) onBlockedAction() else onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
                                 Image(painterResource(R.drawable.celta_hero), "Celta prata. Abrir informações do veículo",
                                     Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                             }
@@ -214,7 +227,7 @@ fun SmartLauncherShell(
                                 color = Muted, fontSize = if (compact) 22.sp else 28.sp)
                         }
                         Box(Modifier.weight(1.38f).fillMaxHeight().clip(RoundedCornerShape(20.dp))
-                            .clickable { onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
+                            .clickable(enabled = !safeDriving) { if (safeDriving) onBlockedAction() else onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
                             Image(painterResource(R.drawable.celta_hero), "Celta prata. Abrir informações do veículo",
                                 Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                         }
@@ -248,22 +261,22 @@ fun SmartLauncherShell(
             if (narrow) Column(Modifier.fillMaxWidth().height(156.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SmartTile("Waze", Icons.Rounded.Navigation, Color(0xFF00A8CE), Modifier.weight(1f)) { openPackage(context, "com.waze") }
-                    SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), onToggleMusic)
+                    SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), onClick = onToggleMusic)
                     SmartTile("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17), Modifier.weight(1f)) { openPackage(context, "com.nwd.radio") }
                 }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SmartTile("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59), Modifier.weight(1f)) { openPackage(context, "com.nwd.android.phone") }
-                    SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f)) { showApps = true }
-                    SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), onOpenVoice)
+                    SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), onClick = { if (safeDriving) onBlockedAction() else showApps = true }, enabled = !safeDriving)
+                    SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), onClick = onOpenVoice, enabled = !safeDriving)
                 }
             } else Row(Modifier.fillMaxWidth().height(if (compact) 100.dp else 148.dp),
                 horizontalArrangement = Arrangement.spacedBy(gap)) {
                 SmartTile("Waze", Icons.Rounded.Navigation, Color(0xFF00A8CE), Modifier.weight(1f)) { openPackage(context, "com.waze") }
-                SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), onToggleMusic)
+                SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), onClick = onToggleMusic)
                 SmartTile("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17), Modifier.weight(1f)) { openPackage(context, "com.nwd.radio") }
                 SmartTile("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59), Modifier.weight(1f)) { openPackage(context, "com.nwd.android.phone") }
-                SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f)) { showApps = true }
-                SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), onOpenVoice)
+                SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), onClick = { if (safeDriving) onBlockedAction() else showApps = true }, enabled = !safeDriving)
+                SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), onClick = onOpenVoice, enabled = !safeDriving)
             }
         }
         overlay()
@@ -280,8 +293,8 @@ private fun SensorChip(icon: ImageVector, value: String, color: Color, compact: 
 }
 
 @Composable
-private fun SmartTile(label: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = modifier.fillMaxHeight(), color = color,
+private fun SmartTile(label: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxHeight(), color = if (enabled) color else color.copy(alpha = 0.28f),
         shape = RoundedCornerShape(28.dp), contentColor = Color.White) {
         Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
