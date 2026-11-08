@@ -118,20 +118,22 @@ fun SmartLauncherShell(
         demo = demo
     )
     BoxWithConstraints(modifier.fillMaxSize().background(Graphite).safeDrawingPadding()) {
+        val phone = maxWidth < 600.dp
         val narrow = maxWidth < 800.dp
-        val compact = maxHeight < 480.dp
+        val compact = maxHeight < 480.dp || phone
         val gap = when {
+            phone -> 8.dp
             compact -> 12.dp
             narrow -> 16.dp
             else -> 20.dp
         }
-        Column(Modifier.fillMaxSize().padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+        Column(Modifier.fillMaxSize().padding(if (phone) 8.dp else gap), verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Image(painterResource(R.drawable.smart_brand), "Início", Modifier
-                    .size(if (compact) 48.dp else 64.dp).clip(RoundedCornerShape(16.dp))
+                    .size(if (phone) 40.dp else if (compact) 48.dp else 64.dp).clip(RoundedCornerShape(if (phone) 12.dp else 16.dp))
                     .clickable { onSelectTab(AppScreenTab.CLUSTER) })
-                Text("CarLauncher", color = Color.White, fontSize = if (compact) 24.sp else 32.sp,
+                Text("CarLauncher", color = Color.White, fontSize = if (phone) 20.sp else if (compact) 24.sp else 32.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(when {
                     demo -> "Demonstração"
@@ -142,15 +144,15 @@ fun SmartLauncherShell(
                     else -> "Aguardando scanner"
                 },
                     color = if (demo || (telemetry.status == "ok" && telemetry.hasAnyReading && telemetry.hasFreshReading())) Mint else Muted,
-                    fontSize = if (compact) 14.sp else 18.sp, maxLines = 1,
+                    fontSize = if (phone) 11.sp else if (compact) 14.sp else 18.sp, maxLines = 1,
                     modifier = Modifier.weight(1f), overflow = TextOverflow.Ellipsis)
                 if (!narrow) {
                     SensorChip(Icons.Rounded.DeviceThermostat,
                         telemetry.coolant?.let { "${it.toInt()} °C" } ?: "— °C",
-                        if (telemetry.isOverheating) Color(0xFFFFAE80) else Mint, compact)
+                        if (telemetry.isOverheating) Color(0xFFFFAE80) else Mint, compact || phone)
                     SensorChip(Icons.Rounded.BatteryStd,
                         telemetry.volt?.let { String.format(Locale.forLanguageTag("pt-BR"), "%.1f V", it) } ?: "— V",
-                        if (telemetry.volt != null && telemetry.isBatteryLow) Color(0xFFFFAE80) else Mint, compact)
+                        if (telemetry.volt != null && telemetry.isBatteryLow) Color(0xFFFFAE80) else Mint, compact || phone)
                 }
             }
             if (safeDriving) {
@@ -188,10 +190,10 @@ fun SmartLauncherShell(
                                 verticalArrangement = Arrangement.Center) {
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(telemetry.speed?.toInt()?.toString() ?: "—", color = Color.White,
-                                        fontSize = 72.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                    Text("km/h", color = Muted, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 10.dp))
+                                    fontSize = if (phone) 54.sp else 72.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text("km/h", color = Muted, fontSize = if (phone) 14.sp else 18.sp, modifier = Modifier.padding(start = 6.dp, bottom = if (phone) 6.dp else 10.dp))
                                 }
-                                Text(telemetry.rpm?.let { "${it.toInt()} rpm" } ?: "— rpm", color = Muted, fontSize = 20.sp)
+                                Text(telemetry.rpm?.let { "${it.toInt()} rpm" } ?: "— rpm", color = Muted, fontSize = if (phone) 16.sp else 20.sp)
                             }
                             Box(Modifier.weight(1.15f).fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .clickable(enabled = !safeDriving) { if (safeDriving) onBlockedAction() else onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
@@ -199,9 +201,9 @@ fun SmartLauncherShell(
                                     Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                             }
                             Column(Modifier.weight(0.9f).fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                                .background(Panel).padding(16.dp), verticalArrangement = Arrangement.Center) {
-                                Text("Sua música", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(10.dp))
+                                .background(Panel).padding(if (phone) 10.dp else 16.dp), verticalArrangement = Arrangement.Center) {
+                                Text("Sua música", color = Color.White, fontSize = if (phone) 18.sp else 24.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(if (phone) 4.dp else 10.dp))
                                 LocalMusicPanel(
                                     musicState = musicState,
                                     onToggleMusic = onToggleMusic,
@@ -258,16 +260,16 @@ fun SmartLauncherShell(
                     }
                 }
             }
-            if (narrow) Column(Modifier.fillMaxWidth().height(156.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (narrow) Column(Modifier.fillMaxWidth().height(if (phone) 112.dp else 156.dp), verticalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 10.dp)) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmartTile("Waze", Icons.Rounded.Navigation, Color(0xFF00A8CE), Modifier.weight(1f)) { openPackage(context, "com.waze") }
-                    SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), onClick = onToggleMusic)
-                    SmartTile("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17), Modifier.weight(1f)) { openPackage(context, "com.nwd.radio") }
+                    SmartTile("Waze", Icons.Rounded.Navigation, Color(0xFF00A8CE), Modifier.weight(1f), small = phone) { openPackage(context, "com.waze") }
+                    SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), small = phone, onClick = onToggleMusic)
+                    SmartTile("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17), Modifier.weight(1f), small = phone) { openPackage(context, "com.nwd.radio") }
                 }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmartTile("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59), Modifier.weight(1f)) { openPackage(context, "com.nwd.android.phone") }
-                    SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), onClick = { if (safeDriving) onBlockedAction() else showApps = true }, enabled = !safeDriving)
-                    SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), onClick = onOpenVoice, enabled = !safeDriving)
+                    SmartTile("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59), Modifier.weight(1f), small = phone) { openPackage(context, "com.nwd.android.phone") }
+                    SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), small = phone, onClick = { if (safeDriving) onBlockedAction() else showApps = true }, enabled = !safeDriving)
+                    SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), small = phone, onClick = onOpenVoice, enabled = !safeDriving)
                 }
             } else Row(Modifier.fillMaxWidth().height(if (compact) 100.dp else 148.dp),
                 horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -293,14 +295,14 @@ private fun SensorChip(icon: ImageVector, value: String, color: Color, compact: 
 }
 
 @Composable
-private fun SmartTile(label: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+private fun SmartTile(label: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier, enabled: Boolean = true, small: Boolean = false, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxHeight(), color = if (enabled) color else color.copy(alpha = 0.28f),
-        shape = RoundedCornerShape(28.dp), contentColor = Color.White) {
-        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        shape = RoundedCornerShape(if (small) 16.dp else 28.dp), contentColor = Color.White) {
+        Column(Modifier.padding(if (small) 4.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
-            Icon(icon, null, Modifier.size(42.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Icon(icon, null, Modifier.size(if (small) 28.dp else 42.dp))
+            Spacer(Modifier.height(if (small) 3.dp else 8.dp))
+            Text(label, fontSize = if (small) 13.sp else 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
