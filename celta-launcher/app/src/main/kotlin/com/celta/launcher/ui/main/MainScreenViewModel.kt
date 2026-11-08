@@ -448,6 +448,8 @@ class MainScreenViewModel(
     fun toggleTestReverse() = simulateFault(SimulatedFault.REVERSE)
 
     fun triggerTestBadFuel() = simulateFault(SimulatedFault.BAD_FUEL)
+    fun triggerTestStaleReading() = simulateFault(SimulatedFault.STALE_READING)
+    fun triggerTestNoResponse() = simulateFault(SimulatedFault.NO_RESPONSE)
 
     fun testVoiceAlert() {
         audioAlertManager.testJarvis()

@@ -150,6 +150,8 @@ fun MainScreen(
                 onOpenMaintenance = { viewModel.openMaintenanceDialog() },
                 onTriggerOverheat = { viewModel.triggerTestOverheat() },
                 onTriggerBadFuel = { viewModel.triggerTestBadFuel() },
+                onTriggerStaleReading = { viewModel.triggerTestStaleReading() },
+                onTriggerNoResponse = { viewModel.triggerTestNoResponse() },
                 onTestVoice = { viewModel.testVoiceAlert() }
             )
             AppScreenTab.CLUSTER -> Unit

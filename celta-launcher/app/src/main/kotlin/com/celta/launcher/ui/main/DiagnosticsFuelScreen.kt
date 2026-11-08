@@ -38,6 +38,8 @@ fun DiagnosticsFuelScreen(
     onOpenMaintenance: () -> Unit,
     onTriggerOverheat: () -> Unit,
     onTriggerBadFuel: () -> Unit,
+    onTriggerStaleReading: () -> Unit,
+    onTriggerNoResponse: () -> Unit,
     onTestVoice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -256,6 +258,13 @@ fun DiagnosticsFuelScreen(
                     modifier = Modifier.weight(0.75f),
                     onClick = onTestVoice
                 )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                SmallSimButton("🕒 Leitura antiga", Color(0xFFFFC107), Modifier.weight(1f), onTriggerStaleReading)
+                SmallSimButton("⚠️ Sem resposta", Color(0xFFFF5252), Modifier.weight(1f), onTriggerNoResponse)
             }
         }
     }

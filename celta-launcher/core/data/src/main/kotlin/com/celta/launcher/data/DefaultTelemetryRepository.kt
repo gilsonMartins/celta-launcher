@@ -43,6 +43,8 @@ class DefaultTelemetryRepository(
 
     @Volatile private var simulatedReverse = false
     @Volatile private var simulatedTestMode: String? = null // "overheat" | "bad_fuel"
+    @Volatile private var simulatedStaleReading = false
+    @Volatile private var simulatedNoResponse = false
 
     init {
         scope.launch {
@@ -86,6 +88,8 @@ class DefaultTelemetryRepository(
     override fun triggerTestBadFuel() {
         simulatedTestMode = if (simulatedTestMode == "bad_fuel") null else "bad_fuel"
     }
+    override fun triggerTestStaleReading() { simulatedStaleReading = !simulatedStaleReading }
+    override fun triggerTestNoResponse() { simulatedNoResponse = !simulatedNoResponse }
 
     private fun mockTelemetry(): Flow<VehicleTelemetry> = flow {
         var step = 0f
@@ -95,7 +99,7 @@ class DefaultTelemetryRepository(
             val mode = simulatedTestMode
             emit(
                 VehicleTelemetry(
-                    status = "demo",
+                    status = if (simulatedNoResponse) "no_response" else "demo",
                     rpm = 900f + (cycle * 4200f),
                     speed = cycle * 95f,
                     // Normal: 88-91°C | Teste de superaquecimento: 96.5-99°C (dispara alerta falado)
@@ -108,7 +112,7 @@ class DefaultTelemetryRepository(
                     // Teste de gasolina adulterada: LTFT +21%
                     ltft = if (mode == "bad_fuel") 21.4f else 2.4f + (cycle * 1.5f),
                     afr = if (mode == "bad_fuel") 10.4f else 13.1f,
-                    ts = clock(),
+                    ts = if (simulatedStaleReading) clock() - 15_000L else clock(),
                     gear = if (simulatedReverse) "R" else null
                 )
             )
