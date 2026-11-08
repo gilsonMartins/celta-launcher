@@ -2,36 +2,10 @@ package com.celta.launcher.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.runtime.Immutable
 import com.celta.launcher.domain.MaintenanceRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-@Immutable
-data class MaintenanceItem(
-    val id: String,
-    val name: String,
-    val intervalKm: Int,
-    val lastKm: Int,
-    val currentKm: Int,
-    val iconEmoji: String,
-    val warningDistanceKm: Int = 1000
-) {
-    val nextKm: Int get() = lastKm + intervalKm
-    val remainingKm: Int get() = nextKm - currentKm
-    val progress: Float get() = ((currentKm - lastKm).toFloat() / intervalKm).coerceIn(0f, 1f)
-    val isDueSoon: Boolean get() = remainingKm <= warningDistanceKm && remainingKm > 0
-    val isOverdue: Boolean get() = remainingKm <= 0
-}
-
-@Immutable
-data class ParkedLocation(
-    val latitude: Double,
-    val longitude: Double,
-    val timestamp: Long,
-    val addressHint: String = "Último local de ignição desligada"
-)
 
 class MaintenanceManager(
     context: Context,

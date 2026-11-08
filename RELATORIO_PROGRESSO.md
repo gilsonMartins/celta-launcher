@@ -93,10 +93,10 @@ APKs NWD analisados (Clean-Room, apenas como especificação): `com.nwd.can.sett
 
 | Camada | Arquivos principais | O que faz |
 |---|---|---|
-| **Domínio (`domain/`)** | `Repositories.kt`, `MaintenanceRepository.kt`, `TelemetryUseCases.kt`, `MaintenanceTripUseCases.kt` | Contratos puros de telemetria, preferências, manutenção e computador de bordo + Use Cases de responsabilidade única |
-| **Modelo (`model/`)** | `VehicleTelemetry`, `DtcFault`, `Car3DConfiguration` | Entidades Kotlin puras (sem imports Android/Compose) com estabilidade configurada via `compose_stability.conf` |
-| **DI (`di/`)** | `AppModules.kt`, `CeltaApplication.kt` | Grafo Koin com escopos explícitos (`single`, `factory`, `viewModel`) e dispatchers nomeados (`IO`, `DEFAULT`, `MAIN`) |
-| **Dados (`data/`)** | `UsbSerialDataSource`, `UsbSerialManager`, `TelemetryJsonParser`, `DefaultTelemetryRepository`, `TripComputer`, `MaintenanceManager`, `SettingsStore` | Serial USB reativa via `callbackFlow` + `awaitClose` (CH340/CP2102/FTDI/CH9102), parsing JSON em `Dispatchers.Default`, modos `MOCK_DEMO` e `USB_SERIAL`, consumo, manutenção, preferências |
+| **Módulo `:core:model`** | `VehicleTelemetry`, `DtcFault`, `Car3DConfiguration`, `MaintenanceAndTripModels` | Módulo Kotlin JVM puro (zero dependências Android/Compose) com entidades de telemetria, falhas, configuração 3D, manutenção e computador de bordo |
+| **Módulo `:core:domain`** | `Repositories.kt`, `MaintenanceRepository.kt`, `TelemetryUseCases.kt`, `MaintenanceTripUseCases.kt` | Módulo Kotlin JVM puro com contratos de repositórios e Use Cases de responsabilidade única |
+| **Módulo `:core:data`** | `UsbSerialDataSource`, `TelemetryJsonParser`, `DefaultTelemetryRepository`, `TripComputer`, `MaintenanceManager`, `SettingsStore` | Módulo Android Library com serial USB reativa (`callbackFlow` + `awaitClose`), parsing JSON em `Dispatchers.Default`, modos `MOCK_DEMO` e `USB_SERIAL`, consumo, manutenção e preferências |
+| **DI (`:app` - `di/`)** | `AppModules.kt`, `CeltaApplication.kt` | Grafo Koin com escopos explícitos (`single`, `factory`, `viewModel`) e dispatchers nomeados (`IO`, `DEFAULT`, `MAIN`) |
 | **ViewModel (`ui/main/`)** | `MainScreenViewModel`, `LauncherUiState` | Estado imutável consolidado (`LauncherUiState` e `MusicUiState`) via `StateFlow` com `SharingStarted.WhileSubscribed(5000)` |
 | **Telas (`ui/main/`)** | `SmartLauncherScreen`, `MainScreen`, `DiagnosticsFuelScreen`, `RearCameraScreen`, `VehicleInfoScreen`, `GarageEditor3DScreen` | Launcher, painel 100% UDF, diagnóstico/combustível, câmera de ré automática (marcha R) com `RearCameraSessionController` |
 | **Componentes (`ui/components/`)** | `TachometerGauge`, `SpeedometerCard`, `TelemetryMetricsCard`, `DynamicVehicle3DView`, `CeltaFront2DView`, `LauncherDock`, `JarvisVoiceActiveHud` | Tacômetro até 7.000 RPM, velocímetro, modelo 3D WebGL (temas Neon/CAD/Térmico/Sólido), dock de apps (Waze, Maps, Spotify, Telefone…) |
@@ -128,8 +128,8 @@ APKs NWD analisados (Clean-Room, apenas como especificação): `com.nwd.can.sett
 | Item | Status |
 |---|---|
 | Firmware ESP32 | ✅ Gravado (COM8) — falta validar no carro |
-| Arquitetura SOLID + Koin DI + UDF Compose | ✅ 100% Conforme (PRs #1, #2 e #3 na `main`) |
-| Suíte de Testes Unitários (JUnit 4 + MockK + Turbine) | ✅ 6 suítes passando (`:app:testDebugUnitTest`) |
+| Arquitetura SOLID + Multi-Módulo (`:core:model`, `:core:domain`, `:core:data`, `:app`) + Koin DI + UDF Compose | ✅ 100% Conforme (na `main`) |
+| Suíte de Testes Unitários (JUnit 4 + MockK + Turbine) | ✅ 6 suítes / 22 testes passando (`:app:testDebugUnitTest`) |
 | App compilando e rodando no emulador/smartphone (USB e Wi-Fi ADB) | ✅ |
 | Modo simulação (`MOCK_DEMO`) | ✅ |
 | Voz offline + seletor de microfone + vozes neurais Fish Audio | ✅ Commitado |

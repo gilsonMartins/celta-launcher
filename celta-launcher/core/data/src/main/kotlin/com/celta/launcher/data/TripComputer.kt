@@ -1,23 +1,11 @@
 package com.celta.launcher.data
 
-import androidx.compose.runtime.Immutable
 import com.celta.launcher.domain.MaintenanceRepository
 import com.celta.launcher.domain.TripCalculator
 import com.celta.launcher.model.VehicleTelemetry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-@Immutable
-data class TripData(
-    val distanceKm: Float = 0f,
-    val fuelConsumedLiters: Float = 0f,
-    val costReais: Float = 0f,
-    val averageConsumptionKmPerL: Float = 0f,
-    val averageSpeedKmH: Float = 0f,
-    val ecoScore: Int = 92,
-    val tripDurationSeconds: Long = 0L
-)
 
 class TripComputer(
     private val maintenanceManager: MaintenanceRepository,
