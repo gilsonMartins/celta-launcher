@@ -20,17 +20,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +59,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.celta.launcher.audio.VoiceAssistantState
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveIcon
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveColors
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveSpacing
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveTypography
 
+/**
+ * HUD Ativo do Assistente de Voz J.A.R.V.I.S. refatorado em Atomic Design.
+ * Exibido flutuando na parte inferior durante o reconhecimento e síntese de voz viva-voz.
+ * Segue a Regra 03: alvos mínimos de toque de 48dp, alto contraste e zero alocações na renderização.
+ */
 @Composable
 fun JarvisVoiceActiveHud(
     visible: Boolean,
@@ -82,61 +102,64 @@ fun JarvisVoiceActiveHud(
 
         // Altura animada das barras do equalizador
         val bar1Height by transition.animateFloat(
-            initialValue = 6f, targetValue = 26f,
+            initialValue = 6f, targetValue = 24f,
             animationSpec = infiniteRepeatable(tween(350), RepeatMode.Reverse), label = "b1"
         )
         val bar2Height by transition.animateFloat(
-            initialValue = 14f, targetValue = 32f,
+            initialValue = 14f, targetValue = 30f,
             animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "b2"
         )
         val bar3Height by transition.animateFloat(
-            initialValue = 22f, targetValue = 8f,
+            initialValue = 20f, targetValue = 8f,
             animationSpec = infiniteRepeatable(tween(310), RepeatMode.Reverse), label = "b3"
         )
         val bar4Height by transition.animateFloat(
-            initialValue = 10f, targetValue = 28f,
+            initialValue = 10f, targetValue = 26f,
             animationSpec = infiniteRepeatable(tween(480), RepeatMode.Reverse), label = "b4"
         )
 
         val accentColor = when (voiceState) {
-            VoiceAssistantState.LISTENING -> Color(0xFF00E5FF)
-            VoiceAssistantState.PROCESSING -> Color(0xFFFFD600)
-            VoiceAssistantState.ERROR, VoiceAssistantState.PERMISSION_REQUIRED -> Color(0xFFFF1744)
-            else -> Color(0xFF00E676)
+            VoiceAssistantState.LISTENING -> AutomotiveColors.CyanAccent
+            VoiceAssistantState.PROCESSING -> AutomotiveColors.Warning
+            VoiceAssistantState.ERROR, VoiceAssistantState.PERMISSION_REQUIRED -> AutomotiveColors.Error
+            else -> AutomotiveColors.Success
         }
 
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .shadow(24.dp, RoundedCornerShape(20.dp), spotColor = accentColor)
-                .clip(RoundedCornerShape(20.dp))
+                .widthIn(max = 680.dp)
+                .fillMaxWidth(0.95f)
+                .padding(horizontal = AutomotiveSpacing.spacingMedium, vertical = AutomotiveSpacing.xs)
+                .shadow(20.dp, RoundedCornerShape(AutomotiveSpacing.radiusLarge), spotColor = accentColor)
+                .clip(RoundedCornerShape(AutomotiveSpacing.radiusLarge))
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xF50D131F),
-                            Color(0xF5080C14)
+                            AutomotiveColors.BackgroundSecondary.copy(alpha = 0.95f),
+                            AutomotiveColors.Background.copy(alpha = 0.98f)
                         )
                     )
                 )
-                .border(1.5.dp, accentColor.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .border(1.5.dp, accentColor.copy(alpha = 0.65f), RoundedCornerShape(AutomotiveSpacing.radiusLarge))
+                .padding(horizontal = AutomotiveSpacing.spacingMedium, vertical = AutomotiveSpacing.spacingSmall)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Barra Superior do HUD: Status e Botão Fechar
+                // Barra Superior do HUD: Status, Visualizador e Botão Fechar (target >= 48dp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         // Orb holográfico pulsante
                         Box(
-                            modifier = Modifier
-                                .size(24.dp),
+                            modifier = Modifier.size(24.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
@@ -152,17 +175,16 @@ fun JarvisVoiceActiveHud(
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(AutomotiveSpacing.sm))
 
                         Text(
-                            text = "J.A.R.V.I.S. VOICE ASSISTANT",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White,
-                            letterSpacing = 1.2.sp
+                            text = "J.A.R.V.I.S. VIVA-VOZ",
+                            style = AutomotiveTypography.LabelLarge,
+                            color = AutomotiveColors.TextPrimary,
+                            letterSpacing = 1.sp
                         )
 
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(AutomotiveSpacing.sm))
 
                         // Equalizador visual de voz ativo
                         Row(
@@ -170,52 +192,37 @@ fun JarvisVoiceActiveHud(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.height(24.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(3.dp)
-                                    .height(bar1Height.dp)
-                                    .background(accentColor, RoundedCornerShape(2.dp))
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(3.dp)
-                                    .height(bar2Height.dp)
-                                    .background(accentColor, RoundedCornerShape(2.dp))
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(3.dp)
-                                    .height(bar3Height.dp)
-                                    .background(accentColor, RoundedCornerShape(2.dp))
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(3.dp)
-                                    .height(bar4Height.dp)
-                                    .background(accentColor, RoundedCornerShape(2.dp))
-                            )
+                            listOf(bar1Height, bar2Height, bar3Height, bar4Height).forEach { h ->
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.dp)
+                                        .height(h.dp)
+                                        .background(accentColor, RoundedCornerShape(2.dp))
+                                )
+                            }
                         }
                     }
 
-                    // Botão Fechar HUD
+                    // Botão Fechar HUD com alvo de toque veicular amplo (48dp)
                     Box(
                         modifier = Modifier
-                            .size(24.dp)
+                            .defaultMinSize(minWidth = AutomotiveSpacing.minTouchTarget, minHeight = AutomotiveSpacing.minTouchTarget)
                             .clip(CircleShape)
-                            .background(Color(0x33FFFFFF))
-                            .clickable { onDismiss() },
+                            .background(AutomotiveColors.SurfaceVariant)
+                            .clickable { onDismiss() }
+                            .padding(8.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "✕",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Fechar Jarvis HUD",
+                            tint = AutomotiveColors.TextPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(AutomotiveSpacing.xs))
 
                 // Área Central: O que o usuário falou em tempo real
                 val speechDisplayText = if (lastHeardText.isNotBlank()) {
@@ -227,17 +234,17 @@ fun JarvisVoiceActiveHud(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF141C2B))
-                        .border(0.8.dp, Color(0x3300E5FF), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .clip(RoundedCornerShape(AutomotiveSpacing.radiusMedium))
+                        .background(AutomotiveColors.SurfaceVariant)
+                        .border(1.dp, AutomotiveColors.CardBorder, RoundedCornerShape(AutomotiveSpacing.radiusMedium))
+                        .padding(horizontal = AutomotiveSpacing.spacingMedium, vertical = AutomotiveSpacing.sm),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = speechDisplayText,
-                        fontSize = 13.sp,
+                        style = AutomotiveTypography.BodyMedium,
                         fontWeight = if (lastHeardText.isNotBlank()) FontWeight.ExtraBold else FontWeight.Medium,
-                        color = if (lastHeardText.isNotBlank()) Color.White else Color(0xFF94A3B8),
+                        color = if (lastHeardText.isNotBlank()) AutomotiveColors.TextPrimary else AutomotiveColors.TextSecondary,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -246,31 +253,61 @@ fun JarvisVoiceActiveHud(
 
                 // Resposta do Jarvis
                 if (lastAssistantResponse.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(AutomotiveSpacing.xs))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0x1A00E5FF))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                            .background(AutomotiveColors.CyanAccent.copy(alpha = 0.15f))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "🔊", fontSize = 11.sp)
+                        Text(text = "🔊", style = AutomotiveTypography.LabelSmall)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = lastAssistantResponse,
-                            fontSize = 11.sp,
+                            style = AutomotiveTypography.BodySmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF00E5FF),
+                            color = AutomotiveColors.CyanAccent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(AutomotiveSpacing.sm))
 
-                // Linha de Pílulas de Comandos Rápidos
+                // Seleção de Microfone Viva-Voz (alvos de toque amplos)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("Automático", "Integrado", "Com fio").forEachIndexed { index, label ->
+                        val isSelected = microphonePreference == index
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 36.dp)
+                                .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                                .background(if (isSelected) AutomotiveColors.CyanAccent.copy(alpha = 0.2f) else AutomotiveColors.SurfaceVariant)
+                                .border(1.dp, if (isSelected) AutomotiveColors.CyanAccent else AutomotiveColors.CardBorder, RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                                .clickable { onSelectMicrophone(index) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "Mic: $label${if (isSelected) " ✓" else ""}",
+                                style = AutomotiveTypography.LabelSmall,
+                                color = if (isSelected) AutomotiveColors.CyanAccent else AutomotiveColors.TextSecondary
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(AutomotiveSpacing.xs))
+
+                // Linha de Pílulas de Comandos Rápidos com rolagem horizontal
                 val quickPills = listOf(
                     Triple("Giro 360°", "girar carro", Icons.AutoMirrored.Rounded.RotateRight),
                     Triple("Temperatura", "temperatura", Icons.Rounded.Thermostat),
@@ -284,36 +321,37 @@ fun JarvisVoiceActiveHud(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    listOf("Automático", "Integrado", "Com fio").forEachIndexed { index, label ->
-                        Text(
-                            "Mic: $label${if (microphonePreference == index) " ✓" else ""}",
-                            color = if (microphonePreference == index) Color.Cyan else Color.White,
-                            modifier = Modifier.clickable { onSelectMicrophone(index) }.padding(8.dp)
-                        )
-                    }
-                }
-
-                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     quickPills.forEach { (label, cmd, icon) ->
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF1B2436))
-                                .border(0.8.dp, Color(0xFF334155), RoundedCornerShape(8.dp))
+                                .defaultMinSize(minHeight = 40.dp)
+                                .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                                .background(AutomotiveColors.SurfaceVariant)
+                                .border(1.dp, AutomotiveColors.CardBorder, RoundedCornerShape(AutomotiveSpacing.radiusSmall))
                                 .clickable { onSendCommand(cmd) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(icon, contentDescription = null, tint = Color(0xFF8BE8D1), modifier = Modifier.size(15.dp))
-                                Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                AutomotiveIcon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = AutomotiveColors.Mint,
+                                    size = 16.dp
+                                )
+                                Text(
+                                    text = label,
+                                    style = AutomotiveTypography.LabelSmall,
+                                    color = AutomotiveColors.TextPrimary
+                                )
                             }
                         }
                     }

@@ -25,8 +25,8 @@ data class MusicUiState(
 @Immutable
 data class LauncherUiState(
     val telemetry: VehicleTelemetry = VehicleTelemetry(),
-    val sourceMode: TelemetrySourceMode = TelemetrySourceMode.MOCK_DEMO,
-    val connectionState: TelemetryConnectionState = TelemetryConnectionState.DEMO,
+    val sourceMode: TelemetrySourceMode = TelemetrySourceMode.USB_SERIAL,
+    val connectionState: TelemetryConnectionState = TelemetryConnectionState.WAITING_SCANNER,
     val tripData: TripData = TripData(),
     val activeTab: AppScreenTab = AppScreenTab.CLUSTER,
     val car3DConfig: Car3DConfiguration = Car3DConfiguration(),

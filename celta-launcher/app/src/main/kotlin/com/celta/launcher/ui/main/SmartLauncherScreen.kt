@@ -2,7 +2,6 @@ package com.celta.launcher.ui.main
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -37,50 +34,23 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import com.celta.launcher.R
+import com.celta.launcher.domain.SafeDrivingPolicy
 import com.celta.launcher.domain.TelemetrySourceMode
 import com.celta.launcher.model.VehicleTelemetry
-import com.celta.launcher.domain.SafeDrivingPolicy
+import com.celta.launcher.ui.designsystem.organisms.AutomotiveTopBar
+import com.celta.launcher.ui.designsystem.organisms.LauncherDock
+import com.celta.launcher.ui.designsystem.organisms.MediaPlaybackCard
+import com.celta.launcher.ui.designsystem.organisms.SpeedometerCard
+import com.celta.launcher.ui.designsystem.templates.AutomotiveCompactLandscapeTemplate
+import com.celta.launcher.ui.designsystem.templates.AutomotivePortraitTemplate
+import com.celta.launcher.ui.designsystem.templates.AutomotiveWidescreenTemplate
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveBreakpoints
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveColors
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveSpacing
+import com.celta.launcher.ui.designsystem.tokens.WindowProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
-
-private val Mint = Color(0xFF78EDBD)
-private val Graphite = Color(0xFF171C21)
-private val Panel = Color(0xFF252D34)
-private val Muted = Color(0xFFB9C1C8)
-
-@Composable
-private fun LocalMusicPanel(
-    musicState: MusicUiState,
-    onToggleMusic: () -> Unit,
-    onPreviousTrack: () -> Unit,
-    onNextTrack: () -> Unit,
-    onRefreshMusic: () -> Unit,
-    compact: Boolean = false
-) {
-    val tracks = musicState.tracks
-    val current = tracks.getOrNull(musicState.currentIndex)
-    LaunchedEffect(Unit) { onRefreshMusic() }
-    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
-        Text(current?.title ?: "Música Bluetooth", color = Color.White,
-            fontSize = if (compact) 17.sp else 22.sp, fontWeight = FontWeight.Bold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(current?.artist ?: if (musicState.bluetoothConnected) "Celular conectado" else "Conecte o celular por Bluetooth",
-            color = Muted, fontSize = if (compact) 13.sp else 16.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (musicState.bluetoothConnected) "Áudio Bluetooth conectado" else "Aguardando conexão Bluetooth",
-            color = if (musicState.bluetoothOutput) Mint else Muted, fontSize = if (compact) 12.sp else 14.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onPreviousTrack) { Icon(Icons.Rounded.SkipPrevious, "Anterior", tint = Color.White) }
-            Button(onClick = onToggleMusic, enabled = musicState.bluetoothConnected,
-                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Graphite)) {
-                Icon(if (musicState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproduzir")
-            }
-            IconButton(onClick = onNextTrack) { Icon(Icons.Rounded.SkipNext, "Próxima", tint = Color.White) }
-            IconButton(onClick = onRefreshMusic) { Icon(Icons.Rounded.Refresh, "Atualizar", tint = Mint) }
-        }
-    }
-}
 
 @Composable
 fun SmartLauncherShell(
@@ -106,204 +76,221 @@ fun SmartLauncherShell(
     var showApps by remember { mutableStateOf(false) }
     val demo = sourceMode == TelemetrySourceMode.MOCK_DEMO
     val safeDriving = SafeDrivingPolicy.isActive(telemetry)
+
     BackHandler(enabled = activeTab != AppScreenTab.CLUSTER && !showApps) {
         onSelectTab(AppScreenTab.CLUSTER)
     }
-    if (showApps && !safeDriving) AppLibrary(
-        onDismiss = { showApps = false },
-        onSelectTab = { showApps = false; onSelectTab(it) },
-        onOpenTrip = { showApps = false; onOpenTrip() },
-        onOpenMaintenance = { showApps = false; onOpenMaintenance() },
-        onToggleMode = onToggleMode,
-        demo = demo
-    )
-    BoxWithConstraints(modifier.fillMaxSize().background(Graphite).safeDrawingPadding()) {
-        val phone = maxWidth < 600.dp
-        val narrow = maxWidth < 800.dp
-        val compact = maxHeight < 480.dp || phone
-        val gap = when {
-            phone -> 8.dp
-            compact -> 12.dp
-            narrow -> 16.dp
-            else -> 20.dp
+
+    if (showApps && !safeDriving) {
+        AppLibrary(
+            onDismiss = { showApps = false },
+            onSelectTab = { showApps = false; onSelectTab(it) },
+            onOpenTrip = { showApps = false; onOpenTrip() },
+            onOpenMaintenance = { showApps = false; onOpenMaintenance() },
+            onToggleMode = onToggleMode,
+            demo = demo
+        )
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AutomotiveColors.Background)
+            .safeDrawingPadding()
+    ) {
+        val windowProfile = AutomotiveBreakpoints.resolveProfile(maxWidth, maxHeight)
+        val isCompact = windowProfile != WindowProfile.WIDESCREEN
+
+        val statusText = when {
+            demo -> "Demonstração"
+            telemetry.status == "no_ecu" -> "Sem resposta da ECU"
+            !telemetry.hasAnyReading -> "Aguardando dados"
+            !telemetry.hasFreshReading() -> "Leitura desatualizada"
+            telemetry.status == "ok" -> "Scanner Conectado"
+            else -> "Aguardando scanner"
         }
-        Column(Modifier.fillMaxSize().padding(if (phone) 8.dp else gap), verticalArrangement = Arrangement.spacedBy(gap)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Image(painterResource(R.drawable.smart_brand), "Início", Modifier
-                    .size(if (phone) 40.dp else if (compact) 48.dp else 64.dp).clip(RoundedCornerShape(if (phone) 12.dp else 16.dp))
-                    .clickable { onSelectTab(AppScreenTab.CLUSTER) })
-                Text("CarLauncher", color = Color.White, fontSize = if (phone) 20.sp else if (compact) 24.sp else 32.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(when {
-                    demo -> "Demonstração"
-                    telemetry.status == "no_ecu" -> "Sem resposta da ECU"
-                    !telemetry.hasAnyReading -> "Aguardando dados do scanner"
-                    !telemetry.hasFreshReading() -> "Leitura desatualizada"
-                    telemetry.status == "ok" -> "Dados do scanner recebidos"
-                    else -> "Aguardando scanner"
-                },
-                    color = if (demo || (telemetry.status == "ok" && telemetry.hasAnyReading && telemetry.hasFreshReading())) Mint else Muted,
-                    fontSize = if (phone) 11.sp else if (compact) 14.sp else 18.sp, maxLines = 1,
-                    modifier = Modifier.weight(1f), overflow = TextOverflow.Ellipsis)
-                if (!narrow) {
-                    SensorChip(Icons.Rounded.DeviceThermostat,
-                        telemetry.coolant?.let { "${it.toInt()} °C" } ?: "— °C",
-                        if (telemetry.isOverheating) Color(0xFFFFAE80) else Mint, compact || phone)
-                    SensorChip(Icons.Rounded.BatteryStd,
-                        telemetry.volt?.let { String.format(Locale.forLanguageTag("pt-BR"), "%.1f V", it) } ?: "— V",
-                        if (telemetry.volt != null && telemetry.isBatteryLow) Color(0xFFFFAE80) else Mint, compact || phone)
-                }
-            }
+        val statusColor = if (demo || (telemetry.status == "ok" && telemetry.hasAnyReading && telemetry.hasFreshReading())) {
+            AutomotiveColors.Mint
+        } else {
+            AutomotiveColors.TextSecondary
+        }
+
+        // Slots Comuns
+        val headerSlot: @Composable () -> Unit = {
+            AutomotiveTopBar(
+                statusText = statusText,
+                statusColor = statusColor,
+                coolantTempC = telemetry.coolant,
+                isOverheating = telemetry.isOverheating,
+                voltageV = telemetry.volt,
+                isBatteryLow = telemetry.isBatteryLow,
+                onLogoClick = { onSelectTab(AppScreenTab.CLUSTER) },
+                compact = isCompact
+            )
+        }
+
+        val safetyAlertSlot: @Composable () -> Unit = {
             if (safeDriving) {
                 Row(
-                    Modifier.fillMaxWidth().background(Color(0xFF4A3820), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF4A3820), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xFFFFD58F), modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = Color(0xFFFFD58F),
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(Modifier.width(8.dp))
-                    Text("MODO SEGURO · Jarvis visual bloqueado acima de ${SafeDrivingPolicy.ACTIVATION_SPEED_KMH.toInt()} km/h", color = Color(0xFFFFE5B5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "MODO SEGURO · ações bloqueadas acima de ${SafeDrivingPolicy.ACTIVATION_SPEED_KMH.toInt()} km/h",
+                        color = Color(0xFFFFE5B5),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
-            if (narrow) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SensorChip(Icons.Rounded.DeviceThermostat,
-                        telemetry.coolant?.let { "${it.toInt()} °C" } ?: "— °C",
-                        if (telemetry.isOverheating) Color(0xFFFFAE80) else Mint, compact)
-                    SensorChip(Icons.Rounded.BatteryStd,
-                        telemetry.volt?.let { String.format(Locale.forLanguageTag("pt-BR"), "%.1f V", it) } ?: "— V",
-                        if (telemetry.volt != null && telemetry.isBatteryLow) Color(0xFFFFAE80) else Mint, compact)
+        }
+
+        val clusterSlot: @Composable () -> Unit = {
+            SpeedometerCard(
+                currentSpeedKmh = telemetry.speed?.toInt() ?: 0,
+                currentRpm = telemetry.rpm?.toInt() ?: 0,
+                compact = isCompact,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(onClick = onOpenTrip)
+            )
+        }
+
+        val centerVisualSlot: @Composable () -> Unit = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(enabled = !safeDriving) {
+                        if (safeDriving) onBlockedAction() else onSelectTab(AppScreenTab.GARAGE_3D)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.celta_hero),
+                    contentDescription = "Celta Prata. Toque para informações do veículo",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
+
+        val musicSlot: @Composable () -> Unit = {
+            val tracks = musicState.tracks
+            val currentTrack = tracks.getOrNull(musicState.currentIndex)
+            MediaPlaybackCard(
+                title = currentTrack?.title ?: "Música Bluetooth",
+                artist = currentTrack?.artist ?: if (musicState.bluetoothConnected) "Celular Conectado" else "Toque para Conectar",
+                isPlaying = musicState.isPlaying,
+                bluetoothConnected = musicState.bluetoothConnected,
+                onTogglePlay = onToggleMusic,
+                onPrevious = onPreviousTrack,
+                onNext = onNextTrack,
+                onRefresh = onRefreshMusic,
+                compact = isCompact,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        val dockSlot: @Composable () -> Unit = {
+            LauncherDock(
+                onOpenWaze = { openPackage(context, "com.waze") },
+                onOpenMusic = onToggleMusic,
+                onOpenRadio = { openPackage(context, "com.nwd.radio") },
+                onOpenPhone = { openPackage(context, "com.nwd.android.phone") },
+                onOpenApps = { if (safeDriving) onBlockedAction() else showApps = true },
+                onOpenJarvis = onOpenVoice,
+                compact = isCompact,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // Renderização Condicional de Telas Secundárias vs Cluster
+        if (activeTab != AppScreenTab.CLUSTER) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(AutomotiveSpacing.md)
+            ) {
+                TextButton(onClick = { onSelectTab(AppScreenTab.CLUSTER) }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = AutomotiveColors.Mint)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Início · ${activeTab.label}", color = AutomotiveColors.Mint)
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    secondaryScreen()
                 }
             }
-            if (telemetry.isOverheating) {
-                Text(if (telemetry.isOverheatingCritical) "Temperatura alta · Pare em local seguro" else "Atenção à temperatura do motor",
-                    color = Color(0xFFFFC7AF), fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF5B2827), RoundedCornerShape(12.dp)).padding(10.dp))
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (activeTab == AppScreenTab.CLUSTER) {
-                    if (narrow) {
-                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                            Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                                .background(Panel).clickable(onClick = onOpenTrip).padding(16.dp),
-                                verticalArrangement = Arrangement.Center) {
-                                Row(verticalAlignment = Alignment.Bottom) {
-                                    Text(telemetry.speed?.toInt()?.toString() ?: "—", color = Color.White,
-                                    fontSize = if (phone) 54.sp else 72.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                    Text("km/h", color = Muted, fontSize = if (phone) 14.sp else 18.sp, modifier = Modifier.padding(start = 6.dp, bottom = if (phone) 6.dp else 10.dp))
-                                }
-                                Text(telemetry.rpm?.let { "${it.toInt()} rpm" } ?: "— rpm", color = Muted, fontSize = if (phone) 16.sp else 20.sp)
+        } else {
+            // Renderização via Templates Adaptativos do Atomic Design
+            when (windowProfile) {
+                WindowProfile.WIDESCREEN -> {
+                    AutomotiveWidescreenTemplate(
+                        headerSlot = {
+                            Column(verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)) {
+                                headerSlot()
+                                safetyAlertSlot()
                             }
-                            Box(Modifier.weight(1.15f).fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                                .clickable { onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
-                                Image(painterResource(R.drawable.celta_hero), "Celta prata. Abrir informações do veículo",
-                                    Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                            }
-                            Column(Modifier.weight(0.9f).fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                                .background(Panel).padding(if (phone) 10.dp else 16.dp), verticalArrangement = Arrangement.Center) {
-                                Text("Sua música", color = Color.White, fontSize = if (phone) 18.sp else 24.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(if (phone) 4.dp else 10.dp))
-                                LocalMusicPanel(
-                                    musicState = musicState,
-                                    onToggleMusic = onToggleMusic,
-                                    onPreviousTrack = onPreviousTrack,
-                                    onNextTrack = onNextTrack,
-                                    onRefreshMusic = onRefreshMusic,
-                                    compact = true
-                                )
+                        },
+                        clusterSlot = clusterSlot,
+                        centerVisualSlot = centerVisualSlot,
+                        rightPanelSlot = musicSlot,
+                        dockSlot = {
+                            Box(modifier = Modifier.fillMaxWidth().height(92.dp)) {
+                                dockSlot()
                             }
                         }
-                    } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(0.9f).fillMaxHeight().clip(RoundedCornerShape(32.dp))
-                            .background(Panel).clickable(onClick = onOpenTrip).padding(20.dp),
-                            verticalArrangement = Arrangement.Center) {
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(telemetry.speed?.toInt()?.toString() ?: "—", color = Color.White,
-                                    fontSize = if (compact) 72.sp else 104.sp, fontWeight = FontWeight.Bold,
-                                    maxLines = 1, modifier = Modifier.weight(1f, false))
-                                Text("km/h", color = Muted, fontSize = 20.sp, modifier = Modifier.padding(bottom = 16.dp))
+                    )
+                }
+                WindowProfile.COMPACT_LANDSCAPE -> {
+                    AutomotiveCompactLandscapeTemplate(
+                        headerSlot = {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                headerSlot()
+                                safetyAlertSlot()
                             }
-                            Text(telemetry.rpm?.let { "${it.toInt()} rpm" } ?: "— rpm",
-                                color = Muted, fontSize = if (compact) 22.sp else 28.sp)
-                        }
-                        Box(Modifier.weight(1.38f).fillMaxHeight().clip(RoundedCornerShape(20.dp))
-                            .clickable { onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
-                            Image(painterResource(R.drawable.celta_hero), "Celta prata. Abrir informações do veículo",
-                                Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                        }
-                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(32.dp))
-                            .background(Panel).padding(if (compact) 16.dp else 24.dp),
-                            verticalArrangement = Arrangement.Center) {
-                            Text("Sua música", color = Color.White, fontSize = if (compact) 26.sp else 34.sp,
-                                fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(20.dp))
-                            LocalMusicPanel(
-                                musicState = musicState,
-                                onToggleMusic = onToggleMusic,
-                                onPreviousTrack = onPreviousTrack,
-                                onNextTrack = onNextTrack,
-                                onRefreshMusic = onRefreshMusic,
-                                compact = compact
+                        },
+                        sideDockSlot = {
+                            LauncherDock(
+                                onOpenWaze = { openPackage(context, "com.waze") },
+                                onOpenMusic = onToggleMusic,
+                                onOpenRadio = { openPackage(context, "com.nwd.radio") },
+                                onOpenPhone = { openPackage(context, "com.nwd.android.phone") },
+                                onOpenApps = { if (safeDriving) onBlockedAction() else showApps = true },
+                                onOpenJarvis = onOpenVoice,
+                                compact = true,
+                                vertical = true
                             )
-                        }
-                    }
-                } else {
-                    Column(Modifier.fillMaxSize()) {
-                        TextButton(onClick = { onSelectTab(AppScreenTab.CLUSTER) }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Início · ${activeTab.label}", color = Mint)
-                        }
-                        Box(Modifier.weight(1f)) { secondaryScreen() }
-                    }
+                        },
+                        clusterSlot = clusterSlot,
+                        centerVisualSlot = centerVisualSlot,
+                        musicSlot = musicSlot
+                    )
                 }
-            }
-            if (narrow) Column(Modifier.fillMaxWidth().height(if (phone) 112.dp else 156.dp), verticalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 10.dp)) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmartTile("Waze", Icons.Rounded.Navigation, Color(0xFF00A8CE), Modifier.weight(1f), small = phone) { openPackage(context, "com.waze") }
-                    SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), small = phone, onClick = onToggleMusic)
-                    SmartTile("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17), Modifier.weight(1f), small = phone) { openPackage(context, "com.nwd.radio") }
+                WindowProfile.COMPACT_PORTRAIT -> {
+                    AutomotivePortraitTemplate(
+                        headerSlot = headerSlot,
+                        safetyAlertSlot = safetyAlertSlot,
+                        clusterSlot = clusterSlot,
+                        centerVisualSlot = centerVisualSlot,
+                        musicSlot = musicSlot,
+                        dockSlot = dockSlot
+                    )
                 }
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmartTile("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59), Modifier.weight(1f), small = phone) { openPackage(context, "com.nwd.android.phone") }
-                    SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), small = phone, onClick = { showApps = true })
-                    SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), small = phone, onClick = onOpenVoice, enabled = !safeDriving)
-                }
-            } else Row(Modifier.fillMaxWidth().height(if (compact) 100.dp else 148.dp),
-                horizontalArrangement = Arrangement.spacedBy(gap)) {
-                SmartTile("Waze", Icons.Rounded.Navigation, Color(0xFF00A8CE), Modifier.weight(1f)) { openPackage(context, "com.waze") }
-                SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), onClick = onToggleMusic)
-                SmartTile("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17), Modifier.weight(1f)) { openPackage(context, "com.nwd.radio") }
-                SmartTile("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59), Modifier.weight(1f)) { openPackage(context, "com.nwd.android.phone") }
-                    SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), onClick = { showApps = true })
-                SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), onClick = onOpenVoice, enabled = !safeDriving)
             }
         }
+
         overlay()
-    }
-}
-
-@Composable
-private fun SensorChip(icon: ImageVector, value: String, color: Color, compact: Boolean) {
-    Row(Modifier.background(Panel, RoundedCornerShape(32.dp)).padding(horizontal = if (compact) 12.dp else 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, null, Modifier.size(if (compact) 24.dp else 32.dp), tint = color)
-        Text(value, color = Color.White, fontSize = if (compact) 19.sp else 26.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun SmartTile(label: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier, enabled: Boolean = true, small: Boolean = false, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxHeight(), color = if (enabled) color else color.copy(alpha = 0.28f),
-        shape = RoundedCornerShape(if (small) 16.dp else 28.dp), contentColor = Color.White) {
-        Column(Modifier.padding(if (small) 4.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center) {
-            Icon(icon, null, Modifier.size(if (small) 28.dp else 42.dp))
-            Spacer(Modifier.height(if (small) 3.dp else 8.dp))
-            Text(label, fontSize = if (small) 13.sp else 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
     }
 }
 
@@ -311,12 +298,19 @@ private fun SmartTile(label: String, icon: ImageVector, color: Color, modifier: 
 private data class InstalledApp(val packageName: String, val label: String, val icon: androidx.compose.ui.graphics.ImageBitmap)
 
 @Composable
-private fun AppLibrary(onDismiss: () -> Unit, onSelectTab: (AppScreenTab) -> Unit,
-    onOpenTrip: () -> Unit, onOpenMaintenance: () -> Unit, onToggleMode: () -> Unit, demo: Boolean) {
+private fun AppLibrary(
+    onDismiss: () -> Unit,
+    onSelectTab: (AppScreenTab) -> Unit,
+    onOpenTrip: () -> Unit,
+    onOpenMaintenance: () -> Unit,
+    onToggleMode: () -> Unit,
+    demo: Boolean
+) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         val result = withContext(Dispatchers.IO) {
             runCatching {
@@ -324,26 +318,48 @@ private fun AppLibrary(onDismiss: () -> Unit, onSelectTab: (AppScreenTab) -> Uni
                 pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                     .distinctBy { it.activityInfo.packageName }
                     .filter { it.activityInfo.packageName != context.packageName }
-                    .mapNotNull { info -> runCatching {
-                        InstalledApp(info.activityInfo.packageName, info.loadLabel(pm).toString(),
-                            info.loadIcon(pm).toBitmap(64, 64).asImageBitmap())
-                    }.getOrNull() }.sortedBy { it.label.lowercase(Locale.getDefault()) }
+                    .mapNotNull { info ->
+                        runCatching {
+                            InstalledApp(
+                                info.activityInfo.packageName,
+                                info.loadLabel(pm).toString(),
+                                info.loadIcon(pm).toBitmap(64, 64).asImageBitmap()
+                            )
+                        }.getOrNull()
+                    }
+                    .sortedBy { it.label.lowercase(Locale.getDefault()) }
             }
         }
         apps = result.getOrDefault(emptyList())
         failed = result.isFailure
         loading = false
     }
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.94f), color = Graphite, shape = RoundedCornerShape(28.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.94f),
+            color = AutomotiveColors.Surface,
+            shape = RoundedCornerShape(28.dp)
+        ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Seus apps e seu Celta", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("Fechar", color = Mint, fontSize = 18.sp) }
+                    Text(
+                        text = "Seus apps e seu Celta",
+                        color = AutomotiveColors.TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onDismiss) {
+                        Text("Fechar", color = AutomotiveColors.Mint, fontSize = 16.sp)
+                    }
                 }
-                LazyVerticalGrid(columns = GridCells.Adaptive(140.dp), modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(130.dp),
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     item { LibraryAction("Início", Icons.Rounded.Home) { onSelectTab(AppScreenTab.CLUSTER) } }
                     item { LibraryAction("Veículo", Icons.Rounded.DirectionsCar) { onSelectTab(AppScreenTab.GARAGE_3D) } }
                     item { LibraryAction("Diagnóstico", Icons.Rounded.Build) { onSelectTab(AppScreenTab.DIAGNOSTICS) } }
@@ -351,19 +367,35 @@ private fun AppLibrary(onDismiss: () -> Unit, onSelectTab: (AppScreenTab) -> Uni
                     item { LibraryAction("Manutenção", Icons.Rounded.Handyman, onOpenMaintenance) }
                     item { LibraryAction(if (demo) "Usar USB real" else "Usar demonstração", Icons.Rounded.Usb, onToggleMode) }
                     items(apps, key = { it.packageName }) { app ->
-                        Surface(onClick = { openPackage(context, app.packageName) }, color = Panel, shape = RoundedCornerShape(20.dp)) {
-                            Column(Modifier.height(114.dp).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center) {
-                                Image(app.icon, null, Modifier.size(44.dp))
-                                Spacer(Modifier.height(8.dp))
-                                Text(app.label, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 16.sp)
+                        Surface(
+                            onClick = { openPackage(context, app.packageName) },
+                            color = AutomotiveColors.SurfaceVariant,
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.height(104.dp).padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Image(app.icon, null, Modifier.size(40.dp))
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = app.label,
+                                    color = AutomotiveColors.TextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 14.sp
+                                )
                             }
                         }
                     }
                 }
-                if (loading || failed || apps.isEmpty()) Text(
-                    if (loading) "Buscando aplicativos…" else if (failed) "Não foi possível consultar os aplicativos." else "Nenhum outro aplicativo disponível.",
-                    color = Muted)
+                if (loading || failed || apps.isEmpty()) {
+                    Text(
+                        text = if (loading) "Buscando aplicativos…" else if (failed) "Não foi possível consultar os aplicativos." else "Nenhum outro aplicativo disponível.",
+                        color = AutomotiveColors.TextSecondary
+                    )
+                }
             }
         }
     }
@@ -371,12 +403,19 @@ private fun AppLibrary(onDismiss: () -> Unit, onSelectTab: (AppScreenTab) -> Uni
 
 @Composable
 private fun LibraryAction(label: String, icon: ImageVector, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Panel, shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.height(114.dp).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center) {
-            Icon(icon, null, Modifier.size(34.dp), tint = Mint)
-            Spacer(Modifier.height(8.dp))
-            Text(label, color = Color.White, fontSize = 16.sp, maxLines = 2)
+    Surface(
+        onClick = onClick,
+        color = AutomotiveColors.SurfaceVariant,
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(
+            modifier = Modifier.height(104.dp).padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, null, Modifier.size(30.dp), tint = AutomotiveColors.Mint)
+            Spacer(Modifier.height(6.dp))
+            Text(label, color = AutomotiveColors.TextPrimary, fontSize = 14.sp, maxLines = 2)
         }
     }
 }
