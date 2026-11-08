@@ -18,7 +18,8 @@ data class MusicUiState(
     val tracks: List<LocalTrack> = emptyList(),
     val currentIndex: Int = -1,
     val isPlaying: Boolean = false,
-    val bluetoothOutput: Boolean = false
+    val bluetoothOutput: Boolean = false,
+    val bluetoothConnected: Boolean = false
 )
 
 @Immutable
