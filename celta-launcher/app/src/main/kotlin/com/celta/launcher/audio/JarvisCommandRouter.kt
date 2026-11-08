@@ -85,14 +85,14 @@ class JarvisCommandRouter(
 
         if (pendingConfirmation != null && System.currentTimeMillis() <= confirmationExpiresAt) {
             when {
-                clean == "sim" || clean.contains("confirmar") || clean.contains("pode fazer") || clean.contains("prossiga") -> {
+                clean == "sim" || (clean.contains("confirmar") && !clean.contains("nao")) || clean.contains("pode fazer") || clean.contains("prossiga") -> {
                     val action = pendingConfirmation
                     pendingConfirmation = null
                     confirmationExpiresAt = 0L
                     action?.invoke()
                     return true
                 }
-                clean == "nao" || clean.contains("cancelar") || clean.contains("cancela") -> {
+                clean == "nao" || clean.contains("nao confirmar") || clean.contains("cancelar") || clean.contains("cancela") -> {
                     pendingConfirmation = null
                     confirmationExpiresAt = 0L
                     speakAndRespond("Ação cancelada.")
@@ -119,7 +119,8 @@ class JarvisCommandRouter(
                 audioAlertManager.setJarvisMuted(true)
                 true
             }
-            clean.contains("ativar jarvis") || clean.contains("desmutar jarvis") || clean.contains("reativar jarvis") || clean.contains("falar jarvis") -> {
+            clean.contains("ativar jarvis") || clean.contains("desmutar jarvis") || clean.contains("reativar jarvis") ||
+                    clean.contains("reativar voz") || clean.contains("falar jarvis") -> {
                 audioAlertManager.setJarvisMuted(false)
                 speakAndRespond("Modo de voz do Jarvis reativado, senhor.")
                 true
@@ -147,7 +148,7 @@ class JarvisCommandRouter(
                 speakAndRespond("Abrindo o painel de instrumentos.")
                 true
             }
-            clean.contains("garagem") || clean.contains("abrir veiculo") || clean.contains("informacoes do veiculo") -> {
+            clean.contains("abrir veiculo") || clean.contains("informacoes do veiculo") -> {
                 actionListener?.onSelectTab(AppScreenTab.GARAGE_3D)
                 speakAndRespond("Abrindo informações do veículo.")
                 true
@@ -323,7 +324,7 @@ class JarvisCommandRouter(
                 clean.contains("azul") || clean.contains("vermelho") || clean.contains("prata") ||
                 clean.contains("preto") || clean.contains("branco") ||
                 clean.contains("cluster") || clean.contains("painel") || clean.contains("velocimetro") ||
-                clean.contains("garagem") || clean.contains("diagnostico") || clean.contains("sensor") ||
+                clean.contains("diagnostico") || clean.contains("sensor") ||
                 clean.contains("sensores") || clean.contains("falha") || clean.contains("falhas") ||
                 clean.contains("dtc") || clean.contains("scanner") || clean.contains("escanear") ||
                 clean.contains("limpar") || clean.contains("apagar") || clean.contains("desligar") ||

@@ -177,11 +177,12 @@ class JarvisVoiceManager(
     // Gramática expandida: suporte a controles do veículo, navegação de abas, OBD2, multimídia e silenciamento
     private val grammarJson = """
         [
-            "jarvis", "temperatura", "motor", "bateria", "voltagem", "tensao", "alternador",
+            "jarvis", "assistente", "ei", "abrir", "mostrar", "ativar", "reativar", "falar", "voz",
+            "temperatura", "motor", "bateria", "voltagem", "tensao", "alternador",
             "combustivel", "gasolina", "etanol", "status", "geral", "relatorio",
             "velocidade", "km", "rpm", "rotacao",
             "apagar", "desligar", "girar", "360",
-            "cluster", "painel", "garagem", "veiculo", "informacoes", "diagnostico", "sensor", "sensores",
+            "cluster", "painel", "veiculo", "informacoes", "diagnostico", "sensor", "sensores",
             "falha", "falhas", "dtc", "scanner", "escanear", "limpar",
             "viagem", "consumo", "gasto", "zerar", "resetar", "manutencao", "revisao", "oleo",
             "azul", "vermelho", "prata", "preto", "branco",
@@ -327,7 +328,7 @@ class JarvisVoiceManager(
         // Reduz o volume da música no rádio/Spotify para o microfone escutar nitidamente
         audioAlertManager.duckAudio(true)
 
-        if (_assistantState.value != VoiceAssistantState.LISTENING) {
+        if (_assistantState.value != VoiceAssistantState.LISTENING && model != null) {
             startListening()
         }
 
@@ -453,6 +454,13 @@ class JarvisVoiceManager(
         }
 
         if (clean.isBlank() || clean == "[unk]") {
+            return
+        }
+
+        // A frase de reativação precisa funcionar enquanto a voz está silenciada.
+        // Nesse comando específico, "Jarvis" pode aparecer no fim da frase.
+        if (clean in setOf("reativar jarvis", "ativar jarvis", "desmutar jarvis", "reativar voz")) {
+            executeCommand(clean)
             return
         }
 

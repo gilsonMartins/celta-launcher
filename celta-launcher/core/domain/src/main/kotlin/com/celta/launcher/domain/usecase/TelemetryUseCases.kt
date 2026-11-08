@@ -24,13 +24,15 @@ class ToggleTelemetrySourceUseCase(private val repository: TelemetryRepository) 
     }
 }
 
-enum class SimulatedFault { OVERHEAT, BAD_FUEL, REVERSE }
+enum class SimulatedFault { OVERHEAT, BAD_FUEL, REVERSE, STALE_READING, NO_RESPONSE }
 
 class SimulateTelemetryFaultUseCase(private val simulator: TelemetrySimulator) {
     operator fun invoke(fault: SimulatedFault) = when (fault) {
         SimulatedFault.OVERHEAT -> simulator.triggerTestOverheat()
         SimulatedFault.BAD_FUEL -> simulator.triggerTestBadFuel()
         SimulatedFault.REVERSE -> simulator.toggleTestReverse()
+        SimulatedFault.STALE_READING -> simulator.triggerTestStaleReading()
+        SimulatedFault.NO_RESPONSE -> simulator.triggerTestNoResponse()
     }
 }
 

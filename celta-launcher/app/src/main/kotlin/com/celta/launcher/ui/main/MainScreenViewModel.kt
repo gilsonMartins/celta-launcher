@@ -13,6 +13,7 @@ import com.celta.launcher.data.MaintenanceItem
 import com.celta.launcher.data.ParkedLocation
 import com.celta.launcher.data.TripData
 import com.celta.launcher.domain.MaintenanceRepository
+import com.celta.launcher.domain.SafeDrivingPolicy
 import com.celta.launcher.domain.SettingsRepository
 import com.celta.launcher.domain.TelemetryConnectionState
 import com.celta.launcher.domain.TelemetryRepository
@@ -82,6 +83,13 @@ class MainScreenViewModel(
     private val updateOdometerUseCase: UpdateOdometerUseCase = UpdateOdometerUseCase(maintenanceManager)
 ) : ViewModel(), JarvisActionListener {
 
+    private data class VoiceSnapshot(
+        val state: VoiceAssistantState,
+        val text: String,
+        val hypothesis: String,
+        val diagnostic: String
+    )
+
     // Estado físico/3D dos atuadores do Celta (Faróis, Pisca-Alerta, Giro 360)
     private val _headlightsOn = MutableStateFlow(true)
     val headlightsOn: StateFlow<Boolean> = _headlightsOn.asStateFlow()
@@ -137,6 +145,15 @@ class MainScreenViewModel(
 
     val lastVoiceText: StateFlow<String> = voiceManager.lastRecognizedText
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRecognizedText.value)
+
+    val lastVoiceHypothesis: StateFlow<String> = voiceManager.lastRawHypothesis
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    val voiceDiagnostic: StateFlow<String> = voiceManager.lastRecognitionDiagnostic
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "idle")
+
+    val voiceCommandHistory: StateFlow<List<String>> = voiceManager.commandHistory
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _maintenanceItems = MutableStateFlow(getMaintenanceItems())
     val maintenanceItems: StateFlow<List<MaintenanceItem>> = _maintenanceItems.asStateFlow()
@@ -255,13 +272,23 @@ class MainScreenViewModel(
                 )
             }
         },
-        combine(voiceState, lastVoiceText, lastAssistantResponse, showVoiceVisualFeedback) { vState, vText, vResp, vFeedback ->
+        combine(
+            combine(voiceState, lastVoiceText, lastVoiceHypothesis, voiceDiagnostic) { vState, vText, vHypothesis, diagnostic ->
+                VoiceSnapshot(vState, vText, vHypothesis, diagnostic)
+            },
+            combine(voiceCommandHistory, lastAssistantResponse, showVoiceVisualFeedback) { history, vResp, vFeedback ->
+                Triple(history, vResp, vFeedback)
+            }
+        ) { voice, extras ->
             { base: LauncherUiState ->
                 base.copy(
-                    voiceState = vState,
-                    lastVoiceText = vText,
-                    lastAssistantResponse = vResp,
-                    showVoiceVisualFeedback = vFeedback
+                    voiceState = voice.state,
+                    lastVoiceText = voice.text,
+                    lastVoiceHypothesis = voice.hypothesis,
+                    voiceDiagnostic = voice.diagnostic,
+                    voiceCommandHistory = extras.first,
+                    lastAssistantResponse = extras.second,
+                    showVoiceVisualFeedback = extras.third
                 )
             }
         },
@@ -299,6 +326,9 @@ class MainScreenViewModel(
             showVoiceDialog = _showVoiceDialog.value,
             voiceState = voiceManager.assistantState.value,
             lastVoiceText = voiceManager.lastRecognizedText.value,
+            lastVoiceHypothesis = lastVoiceHypothesis.value,
+            voiceDiagnostic = voiceDiagnostic.value,
+            voiceCommandHistory = voiceCommandHistory.value,
             lastAssistantResponse = commandRouter.lastAssistantResponse.value,
             showVoiceVisualFeedback = voiceManager.showVisualFeedback.value,
             headlightsOn = _headlightsOn.value,
@@ -336,6 +366,8 @@ class MainScreenViewModel(
     fun selectTab(tab: AppScreenTab) {
         _activeTab.value = tab
     }
+
+    private fun isDriving(): Boolean = SafeDrivingPolicy.isActive(telemetry.value)
 
     fun updateCar3DConfig(newConfig: Car3DConfiguration) {
         _car3DConfig.value = newConfig
@@ -377,7 +409,7 @@ class MainScreenViewModel(
     fun openMaintenanceDialog() { _showMaintenanceDialog.value = true }
     fun closeMaintenanceDialog() { _showMaintenanceDialog.value = false }
 
-    fun openVoiceDialog() { _showVoiceDialog.value = true }
+    fun openVoiceDialog() { if (!isDriving()) _showVoiceDialog.value = true }
     fun closeVoiceDialog() { _showVoiceDialog.value = false }
 
     fun clearFaults() {
@@ -425,12 +457,15 @@ class MainScreenViewModel(
     fun toggleTestReverse() = simulateFault(SimulatedFault.REVERSE)
 
     fun triggerTestBadFuel() = simulateFault(SimulatedFault.BAD_FUEL)
+    fun triggerTestStaleReading() = simulateFault(SimulatedFault.STALE_READING)
+    fun triggerTestNoResponse() = simulateFault(SimulatedFault.NO_RESPONSE)
 
     fun testVoiceAlert() {
         audioAlertManager.testJarvis()
     }
 
     fun openVoiceAssistant() {
+        if (isDriving()) return
         voiceManager.openVisualAssistant()
     }
 
@@ -505,6 +540,28 @@ class MainScreenViewModel(
 
     fun testVoiceCommand(cmd: String) {
         voiceManager.simulateVoiceCommand(cmd)
+    }
+
+    /** Snapshot portátil para suporte e validação de bancada, sem depender de hardware. */
+    fun createDiagnosticsSnapshot(): String = buildString {
+        appendLine("CELTA_LAUNCHER_DIAGNOSTICS")
+        appendLine("timestamp=${System.currentTimeMillis()}")
+        appendLine("source_mode=${sourceMode.value}")
+        appendLine("connection_state=${connectionState.value}")
+        appendLine("telemetry_status=${telemetry.value.status}")
+        appendLine("speed_kmh=${telemetry.value.speed}")
+        appendLine("rpm=${telemetry.value.rpm}")
+        appendLine("coolant_c=${telemetry.value.coolant}")
+        appendLine("voltage=${telemetry.value.volt}")
+        appendLine("trip_distance_km=${tripData.value.distanceKm}")
+        appendLine("trip_cost=${tripData.value.costReais}")
+        appendLine("voice_state=${voiceState.value}")
+        appendLine("voice_diagnostic=${voiceDiagnostic.value}")
+        appendLine("voice_last_text=${lastVoiceText.value}")
+        appendLine("voice_last_hypothesis=${lastVoiceHypothesis.value}")
+        appendLine("voice_history=${voiceCommandHistory.value.joinToString(" | ")}")
+        appendLine("active_tab=${_activeTab.value}")
+        appendLine("car3d_preset=${_car3DConfig.value.preset}")
     }
 
     override fun onCleared() {

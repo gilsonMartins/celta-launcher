@@ -114,9 +114,9 @@ fun CeltaFront2DView(
                         allowFileAccess = true
                         allowContentAccess = true
                         @Suppress("DEPRECATION")
-                        allowFileAccessFromFileURLs = true
+                        allowFileAccessFromFileURLs = false
                         @Suppress("DEPRECATION")
-                        allowUniversalAccessFromFileURLs = true
+                        allowUniversalAccessFromFileURLs = false
                         cacheMode = WebSettings.LOAD_NO_CACHE
                         mediaPlaybackRequiresUserGesture = false
                     }

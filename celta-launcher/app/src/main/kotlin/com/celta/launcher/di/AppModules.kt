@@ -66,7 +66,7 @@ val dataModule = module {
             parser = get(),
             scope = get(named(APP_SCOPE)),
             defaultDispatcher = get(named(DISPATCHER_DEFAULT)),
-            initialMode = TelemetrySourceMode.MOCK_DEMO
+            initialMode = TelemetrySourceMode.USB_SERIAL
         )
     } binds arrayOf(TelemetryRepository::class, TelemetrySimulator::class)
 

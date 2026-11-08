@@ -22,6 +22,8 @@ interface TelemetrySimulator {
     fun toggleTestReverse()
     fun triggerTestOverheat()
     fun triggerTestBadFuel()
+    fun triggerTestStaleReading()
+    fun triggerTestNoResponse()
 }
 
 /** Persistência das preferências do launcher. Escritas são `suspend` (executadas em IO). */

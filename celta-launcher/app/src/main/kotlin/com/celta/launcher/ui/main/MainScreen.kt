@@ -27,6 +27,8 @@ import com.celta.launcher.ui.dialogs.MaintenanceDialog
 import com.celta.launcher.ui.dialogs.TripEconomyDialog
 import org.koin.androidx.compose.koinViewModel
 import android.widget.Toast
+import android.content.ClipData
+import android.content.ClipboardManager
 
 /** Estado de UI imutável do diálogo de manutenção (Regra 03, Art. I.1). */
 @Immutable
@@ -58,9 +60,11 @@ fun MainScreen(
     val context = LocalContext.current
     val safeDriving = SafeDrivingPolicy.isActive(uiState.telemetry)
     LaunchedEffect(safeDriving) {
-        if (safeDriving && uiState.activeTab != AppScreenTab.CLUSTER) viewModel.selectTab(AppScreenTab.CLUSTER)
+        if (safeDriving) {
+            viewModel.closeVoiceDialog()
+            viewModel.dismissVoiceVisualFeedback()
+        }
     }
-
     // 1. Diálogos Interativos (Modais)
     if (uiState.showDtcDialog) {
         DtcScannerDialog(
@@ -95,6 +99,9 @@ fun MainScreen(
         JarvisVoiceDialog(
             voiceState = uiState.voiceState,
             lastHeardText = uiState.lastVoiceText,
+            rawHypothesis = uiState.lastVoiceHypothesis,
+            diagnostic = uiState.voiceDiagnostic,
+            commandHistory = uiState.voiceCommandHistory,
             onSendCommand = { viewModel.testVoiceCommand(it) },
             onDismiss = { viewModel.closeVoiceDialog() }
         )
@@ -104,11 +111,7 @@ fun MainScreen(
         telemetry = uiState.telemetry,
         sourceMode = uiState.sourceMode,
         activeTab = uiState.activeTab,
-        onSelectTab = { tab ->
-            if (safeDriving && tab != AppScreenTab.CLUSTER) {
-                Toast.makeText(context, "Modo seguro: tela detalhada indisponível em movimento", Toast.LENGTH_SHORT).show()
-            } else viewModel.selectTab(tab)
-        },
+        onSelectTab = { tab -> viewModel.selectTab(tab) },
         onToggleMode = { viewModel.toggleSourceMode() },
         onOpenVoice = {
             if (safeDriving) Toast.makeText(context, "Modo seguro: Jarvis visual indisponível em movimento", Toast.LENGTH_SHORT).show()
@@ -149,6 +152,13 @@ fun MainScreen(
                 onOpenMaintenance = { viewModel.openMaintenanceDialog() },
                 onTriggerOverheat = { viewModel.triggerTestOverheat() },
                 onTriggerBadFuel = { viewModel.triggerTestBadFuel() },
+                onTriggerStaleReading = { viewModel.triggerTestStaleReading() },
+                onTriggerNoResponse = { viewModel.triggerTestNoResponse() },
+                onExportDiagnostics = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Celta diagnostics", viewModel.createDiagnosticsSnapshot()))
+                    Toast.makeText(context, "Snapshot copiado para a área de transferência", Toast.LENGTH_SHORT).show()
+                },
                 onTestVoice = { viewModel.testVoiceAlert() }
             )
             AppScreenTab.CLUSTER -> Unit

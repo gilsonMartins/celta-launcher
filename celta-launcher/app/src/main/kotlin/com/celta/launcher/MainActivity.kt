@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val filter = IntentFilter("com.celta.launcher.TEST_AUDIO")
-        ContextCompat.registerReceiver(this, audioTestReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(this, audioTestReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         // Solicita permissão de gravação de áudio caso ainda não concedida
         val permissions = buildList {

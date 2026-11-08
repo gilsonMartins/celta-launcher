@@ -1,32 +1,34 @@
-﻿package com.celta.launcher.ui.main
+package com.celta.launcher.ui.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import com.celta.launcher.ui.theme.color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.celta.launcher.data.TripData
 import com.celta.launcher.model.VehicleTelemetry
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveIcon
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveIconSize
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveTouchTarget
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveColors
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveSpacing
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveTypography
+import com.celta.launcher.ui.theme.color
 
 @Composable
 fun DiagnosticsFuelScreen(
@@ -38,223 +40,80 @@ fun DiagnosticsFuelScreen(
     onOpenMaintenance: () -> Unit,
     onTriggerOverheat: () -> Unit,
     onTriggerBadFuel: () -> Unit,
+    onTriggerStaleReading: () -> Unit = {},
+    onTriggerNoResponse: () -> Unit = {},
+    onExportDiagnostics: () -> Unit = {},
     onTestVoice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AutomotiveColors.Background)
     ) {
-        // CARD 1: LABORATÓRIO DE COMBUSTÍVEL & MISTURA (LTFT / AFR)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF121620))
-                .border(1.dp, telemetry.fuelQuality.color.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "⛽ QUALIDADE DO COMBUSTÍVEL",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFF00E5FF)
-                )
-                Text(
-                    text = telemetry.fuelQuality.label,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = telemetry.fuelQuality.color
-                )
-                Text(
-                    text = telemetry.fuelQuality.description,
-                    fontSize = 10.sp,
-                    color = Color(0xFF94A3B8)
-                )
-            }
+        val isLandscape = maxWidth > maxHeight
 
-            // Barra de Saúde da Gasolina
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Saúde da Mistura", fontSize = 10.sp, color = Color(0xFFCBD5E1))
-                    Text(
-                        "${telemetry.fuelHealthPercent}%",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black,
-                        color = telemetry.fuelQuality.color
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFF1E2636))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(telemetry.fuelHealthPercent / 100f)
-                            .fillMaxHeight()
-                            .background(telemetry.fuelQuality.color)
-                    )
-                }
-            }
-
-            // Métricas Técnicas da Sonda Lambda / ECU Multec
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SensorMetricRow("Ajuste Longo Prazo (LTFT)", String.format("%+.1f%%", telemetry.displayLtft), telemetry.fuelQuality.color)
-                SensorMetricRow("Ajuste Curto Prazo (STFT)", String.format("%+.1f%%", telemetry.stft ?: 0f), Color(0xFF38BDF8))
-                SensorMetricRow("Relação Ar/Combustível (AFR)", String.format("%.1f:1", telemetry.displayAfr), Color(0xFFE2E8F0))
-                SensorMetricRow("Consumo Instantâneo", String.format("%.1f km/L", telemetry.estimatedConsumptionKmPerL), Color(0xFF00E676))
-            }
-        }
-
-        // CARD 2: SAÚDE DO MOTOR VHC-E & PROTEÇÃO SALVA-CABEÇOTE
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF121620))
-                .border(
-                    1.dp,
-                    if (telemetry.isOverheating) Color(0xFFFF1744) else Color(0xFF232B3A),
-                    RoundedCornerShape(16.dp)
-                )
-                .padding(12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "🌡️ MOTOR VHC-E & ELÉTRICA",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFF00E5FF)
-                )
-                val tempColor = when {
-                    telemetry.isOverheatingCritical -> Color(0xFFFF1744)
-                    telemetry.isOverheatingWarning -> Color(0xFFFF9100)
-                    else -> Color(0xFF00E676)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Text(
-                        text = "${telemetry.displayCoolant}°C",
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
-                        color = tempColor
-                    )
-                    Text(
-                        text = if (telemetry.isOverheating) "ALERTA TÉRMICO!" else "NORMAL (82-92°C)",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = tempColor
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                SensorMetricRow(
-                    "Bateria / Alternador (ATRV)",
-                    String.format("%.1f V", telemetry.displayVoltage),
-                    if (telemetry.isBatteryLow) Color(0xFFFF1744) else Color(0xFF00E676)
-                )
-                SensorMetricRow(
-                    "Posição Borboleta (TPS)",
-                    String.format("%.0f%%", telemetry.displayThrottle),
-                    Color(0xFF00E5FF)
-                )
-                SensorMetricRow(
-                    "Avanço de Ignição",
-                    String.format("%.1f°", telemetry.timing ?: 12f),
-                    Color(0xFFE2E8F0)
-                )
-                SensorMetricRow(
-                    "Temp. Ar Admissão (IAT)",
-                    String.format("%.0f°C", telemetry.iat ?: 34f),
-                    Color(0xFF94A3B8)
-                )
-                SensorMetricRow(
-                    "Custo Acumulado Viagem",
-                    String.format("R$ %.2f (%.1f km)", tripData.costReais, tripData.distanceKm),
-                    Color(0xFF00E676)
-                )
-            }
-        }
-
-        // CARD 3: CENTRAL DE FERRAMENTAS OBD2 & SIMULAÇÃO DE BANCADA
-        Column(
-            modifier = Modifier
-                .weight(0.95f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF121620))
-                .border(1.dp, Color(0xFF232B3A), RoundedCornerShape(16.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "⚡ CENTRAL OBD2 & TESTES",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Black,
-                color = Color(0xFF00E5FF)
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                DiagActionButton(
-                    title = "Scanner de Falhas DTC ($activeFaultCount)",
-                    subtitle = "Ler e apagar erros da injeção ISO 9141-2",
-                    accentColor = Color(0xFFFFEA00),
-                    onClick = onOpenDtc
-                )
-                DiagActionButton(
-                    title = "Computador de Viagem R$",
-                    subtitle = "Consumo, distância e custo em reais",
-                    accentColor = Color(0xFF00E676),
-                    onClick = onOpenTrip
-                )
-                DiagActionButton(
-                    title = "Plano de Revisões & Odômetro",
-                    subtitle = "Correia, óleo, filtro e GPS estacionado",
-                    accentColor = Color(0xFF00E5FF),
-                    onClick = onOpenMaintenance
-                )
-            }
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            // Botões de Simulação Rápida
+        if (isLandscape) {
+            // Layout Paisagem (Widescreen / Landscape de Smartphone)
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(AutomotiveSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
             ) {
-                SmallSimButton(
-                    label = "🔥 Simular 98°C",
-                    color = Color(0xFFFF1744),
-                    modifier = Modifier.weight(1f),
-                    onClick = onTriggerOverheat
+                FuelQualityCard(
+                    telemetry = telemetry,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
-                SmallSimButton(
-                    label = "⛽ Gas. Ruim",
-                    color = Color(0xFFFF9100),
-                    modifier = Modifier.weight(1f),
-                    onClick = onTriggerBadFuel
+                EngineVhcHealthCard(
+                    telemetry = telemetry,
+                    tripData = tripData,
+                    modifier = Modifier.weight(1.05f).fillMaxHeight()
                 )
-                SmallSimButton(
-                    label = "🔊 Voz",
-                    color = Color(0xFF00E5FF),
-                    modifier = Modifier.weight(0.75f),
-                    onClick = onTestVoice
+                ToolsAndSimulationCard(
+                    activeFaultCount = activeFaultCount,
+                    onOpenDtc = onOpenDtc,
+                    onOpenTrip = onOpenTrip,
+                    onOpenMaintenance = onOpenMaintenance,
+                    onTriggerOverheat = onTriggerOverheat,
+                    onTriggerBadFuel = onTriggerBadFuel,
+                    onTriggerStaleReading = onTriggerStaleReading,
+                    onTriggerNoResponse = onTriggerNoResponse,
+                    onExportDiagnostics = onExportDiagnostics,
+                    onTestVoice = onTestVoice,
+                    modifier = Modifier.weight(0.95f).fillMaxHeight()
+                )
+            }
+        } else {
+            // Layout Retrato (Smartphone Vertical)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(AutomotiveSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.md)
+            ) {
+                FuelQualityCard(
+                    telemetry = telemetry,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                EngineVhcHealthCard(
+                    telemetry = telemetry,
+                    tripData = tripData,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                ToolsAndSimulationCard(
+                    activeFaultCount = activeFaultCount,
+                    onOpenDtc = onOpenDtc,
+                    onOpenTrip = onOpenTrip,
+                    onOpenMaintenance = onOpenMaintenance,
+                    onTriggerOverheat = onTriggerOverheat,
+                    onTriggerBadFuel = onTriggerBadFuel,
+                    onTriggerStaleReading = onTriggerStaleReading,
+                    onTriggerNoResponse = onTriggerNoResponse,
+                    onExportDiagnostics = onExportDiagnostics,
+                    onTestVoice = onTestVoice,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -262,64 +121,327 @@ fun DiagnosticsFuelScreen(
 }
 
 @Composable
-private fun SensorMetricRow(label: String, value: String, valueColor: Color) {
+private fun FuelQualityCard(
+    telemetry: VehicleTelemetry,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(AutomotiveColors.Surface)
+            .border(1.dp, telemetry.fuelQuality.color.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            .padding(AutomotiveSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
+        ) {
+            AutomotiveIcon(
+                imageVector = Icons.Rounded.LocalGasStation,
+                contentDescription = null,
+                tint = AutomotiveColors.Mint,
+                size = AutomotiveIconSize.COMPACT
+            )
+            Text(
+                text = "QUALIDADE DO COMBUSTÍVEL",
+                style = AutomotiveTypography.TitleSmall,
+                color = AutomotiveColors.Mint
+            )
+        }
+
+        Text(
+            text = telemetry.fuelQuality.label,
+            style = AutomotiveTypography.TitleMedium,
+            color = telemetry.fuelQuality.color
+        )
+        Text(
+            text = telemetry.fuelQuality.description,
+            style = AutomotiveTypography.BodySmall,
+            color = AutomotiveColors.TextSecondary
+        )
+
+        // Barra de Saúde da Mistura
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Saúde da Mistura", style = AutomotiveTypography.BodySmall)
+                Text(
+                    text = "${telemetry.fuelHealthPercent}%",
+                    style = AutomotiveTypography.BodySmall.copy(fontWeight = FontWeight.Bold),
+                    color = telemetry.fuelQuality.color
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(AutomotiveColors.SurfaceVariant)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(telemetry.fuelHealthPercent / 100f)
+                        .fillMaxHeight()
+                        .background(telemetry.fuelQuality.color)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        // Métricas de Injeção
+        DiagMetricRow("Ajuste Longo Prazo (LTFT)", String.format("%+.1f%%", telemetry.displayLtft), telemetry.fuelQuality.color)
+        DiagMetricRow("Ajuste Curto Prazo (STFT)", String.format("%+.1f%%", telemetry.stft ?: 0f), AutomotiveColors.Blue)
+        DiagMetricRow("Relação Ar/Combustível", String.format("%.1f:1", telemetry.displayAfr), AutomotiveColors.TextPrimary)
+        DiagMetricRow("Consumo Instantâneo", String.format("%.1f km/L", telemetry.estimatedConsumptionKmPerL), AutomotiveColors.Mint)
+    }
+}
+
+@Composable
+private fun EngineVhcHealthCard(
+    telemetry: VehicleTelemetry,
+    tripData: TripData,
+    modifier: Modifier = Modifier
+) {
+    val tempColor = when {
+        telemetry.isOverheatingCritical -> AutomotiveColors.Red
+        telemetry.isOverheatingWarning -> AutomotiveColors.Amber
+        else -> AutomotiveColors.Mint
+    }
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(AutomotiveColors.Surface)
+            .border(
+                1.dp,
+                if (telemetry.isOverheating) AutomotiveColors.Red else AutomotiveColors.BorderSubtle,
+                RoundedCornerShape(16.dp)
+            )
+            .padding(AutomotiveSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
+            ) {
+                AutomotiveIcon(
+                    imageVector = Icons.Rounded.DeviceThermostat,
+                    contentDescription = null,
+                    tint = tempColor,
+                    size = AutomotiveIconSize.COMPACT
+                )
+                Text(
+                    text = "MOTOR VHC-E & ELÉTRICA",
+                    style = AutomotiveTypography.TitleSmall,
+                    color = tempColor
+                )
+            }
+            Text(
+                text = "${telemetry.displayCoolant}°C",
+                style = AutomotiveTypography.TitleMedium.copy(fontWeight = FontWeight.Black),
+                color = tempColor
+            )
+        }
+
+        Text(
+            text = if (telemetry.isOverheating) "ALERTA TÉRMICO!" else "Faixa Nominal Operacional (82-92°C)",
+            style = AutomotiveTypography.BodySmall,
+            color = tempColor
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        DiagMetricRow(
+            label = "Bateria / Alternador",
+            value = String.format("%.1f V", telemetry.displayVoltage),
+            valueColor = if (telemetry.isBatteryLow) AutomotiveColors.Red else AutomotiveColors.Mint
+        )
+        DiagMetricRow(
+            label = "Acelerador (TPS)",
+            value = String.format("%.0f%%", telemetry.displayThrottle),
+            valueColor = AutomotiveColors.Blue
+        )
+        DiagMetricRow(
+            label = "Avanço Ignição",
+            value = String.format("%.1f°", telemetry.timing ?: 12f),
+            valueColor = AutomotiveColors.TextPrimary
+        )
+        DiagMetricRow(
+            label = "Temp. Ar (IAT)",
+            value = String.format("%.0f°C", telemetry.iat ?: 34f),
+            valueColor = AutomotiveColors.TextSecondary
+        )
+        DiagMetricRow(
+            label = "Custo da Viagem",
+            value = String.format("R$ %.2f (%.1f km)", tripData.costReais, tripData.distanceKm),
+            valueColor = AutomotiveColors.Mint
+        )
+    }
+}
+
+@Composable
+private fun ToolsAndSimulationCard(
+    activeFaultCount: Int,
+    onOpenDtc: () -> Unit,
+    onOpenTrip: () -> Unit,
+    onOpenMaintenance: () -> Unit,
+    onTriggerOverheat: () -> Unit,
+    onTriggerBadFuel: () -> Unit,
+    onTriggerStaleReading: () -> Unit = {},
+    onTriggerNoResponse: () -> Unit = {},
+    onExportDiagnostics: () -> Unit = {},
+    onTestVoice: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(AutomotiveColors.Surface)
+            .border(1.dp, AutomotiveColors.BorderSubtle, RoundedCornerShape(16.dp))
+            .padding(AutomotiveSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
+        ) {
+            AutomotiveIcon(
+                imageVector = Icons.Rounded.Build,
+                contentDescription = null,
+                tint = AutomotiveColors.Mint,
+                size = AutomotiveIconSize.COMPACT
+            )
+            Text(
+                text = "FERRAMENTAS OBD2",
+                style = AutomotiveTypography.TitleSmall,
+                color = AutomotiveColors.Mint
+            )
+        }
+
+        DiagActionRowButton(
+            title = "Scanner de Falhas DTC ($activeFaultCount)",
+            subtitle = "Diagnóstico e limpeza ISO 9141-2",
+            accentColor = if (activeFaultCount > 0) AutomotiveColors.Amber else AutomotiveColors.Mint,
+            icon = Icons.Rounded.Warning,
+            onClick = onOpenDtc
+        )
+
+        DiagActionRowButton(
+            title = "Computador de Viagem",
+            subtitle = "Consumo médio e custo em reais",
+            accentColor = AutomotiveColors.Blue,
+            icon = Icons.Rounded.Route,
+            onClick = onOpenTrip
+        )
+
+        DiagActionRowButton(
+            title = "Manutenção & Odômetro",
+            subtitle = "Óleo, correias e filtros",
+            accentColor = AutomotiveColors.Purple,
+            icon = Icons.Rounded.Handyman,
+            onClick = onOpenMaintenance
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        // Botões de Simulação
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
+        ) {
+            SimTouchButton("🔥 98°C", AutomotiveColors.Red, Modifier.weight(1f), onTriggerOverheat)
+            SimTouchButton("⛽ Gas. Ruim", AutomotiveColors.Amber, Modifier.weight(1f), onTriggerBadFuel)
+            SimTouchButton("🔊 Jarvis", AutomotiveColors.Blue, Modifier.weight(1f), onTestVoice)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
+        ) {
+            SimTouchButton("🕒 Congelado", AutomotiveColors.Amber, Modifier.weight(1f), onTriggerStaleReading)
+            SimTouchButton("⚠️ Sem Resp.", AutomotiveColors.Red, Modifier.weight(1f), onTriggerNoResponse)
+            SimTouchButton("📋 Exportar", AutomotiveColors.Mint, Modifier.weight(1f), onExportDiagnostics)
+        }
+    }
+}
+
+@Composable
+private fun DiagMetricRow(label: String, value: String, valueColor: Color) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF181E2C))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .clip(RoundedCornerShape(8.dp))
+            .background(AutomotiveColors.SurfaceVariant)
+            .padding(horizontal = AutomotiveSpacing.sm, vertical = AutomotiveSpacing.xs),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, fontSize = 9.sp, color = Color(0xFF94A3B8))
+        Text(text = label, style = AutomotiveTypography.BodyExtraSmall, color = AutomotiveColors.TextSecondary)
         Text(
             text = value,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
+            style = AutomotiveTypography.BodySmall.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
             color = valueColor
         )
     }
 }
 
 @Composable
-private fun DiagActionButton(
+private fun DiagActionRowButton(
     title: String,
     subtitle: String,
     accentColor: Color,
+    icon: ImageVector,
     onClick: () -> Unit
 ) {
-    Column(
+    AutomotiveTouchTarget(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF19202E))
-            .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(AutomotiveColors.SurfaceVariant)
+            .border(1.dp, accentColor.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .padding(horizontal = AutomotiveSpacing.sm, vertical = AutomotiveSpacing.xs)
     ) {
-        Text(text = title, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        Text(text = subtitle, fontSize = 8.sp, color = Color(0xFF94A3B8))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
+        ) {
+            AutomotiveIcon(imageVector = icon, contentDescription = title, tint = accentColor, size = AutomotiveIconSize.COMPACT)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = AutomotiveTypography.BodySmall.copy(fontWeight = FontWeight.Bold), color = AutomotiveColors.TextPrimary)
+                Text(text = subtitle, style = AutomotiveTypography.BodyExtraSmall, color = AutomotiveColors.TextSecondary)
+            }
+            AutomotiveIcon(imageVector = Icons.Rounded.ChevronRight, contentDescription = null, tint = AutomotiveColors.TextSecondary, size = AutomotiveIconSize.COMPACT)
+        }
     }
 }
 
 @Composable
-private fun SmallSimButton(
+private fun SimTouchButton(
     label: String,
     color: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Box(
+    AutomotiveTouchTarget(
+        onClick = onClick,
+        minSize = 38.dp,
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(color.copy(alpha = 0.16f))
             .border(1.dp, color, RoundedCornerShape(8.dp))
-            .clickable { onClick() }
-            .padding(vertical = 5.dp),
-        contentAlignment = Alignment.Center
+            .padding(vertical = 6.dp)
     ) {
-        Text(text = label, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(text = label, style = AutomotiveTypography.BodyExtraSmall.copy(fontWeight = FontWeight.Bold), color = color)
     }
 }
