@@ -1,0 +1,114 @@
+name: "🐛 Relato de Bug / Problema"
+description: "Crie um relatório de falha para nos ajudar a identificar e corrigir bugs no sistema."
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar o problema! Por favor, preencha o formulário com o máximo de detalhes possível para facilitar a reprodução do bug na central multimídia do Celta 2010.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição do Problema
+      description: Uma explicação clara e concisa sobre o bug encontrado.
+      placeholder: Ex: Ao iniciar o assistente de voz com o carro em movimento, o áudio falha e a telemetria OBD2 congela.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: vehicle-context
+    attributes:
+      label: Contexto do Veículo
+      description: Selecione o contexto ou veículo em que o bug foi observado.
+      options:
+        - "Chevrolet Celta 2010 (Alvo Principal)"
+        - "Bancada de Testes / Emulador Android"
+        - "Outro veículo da Linha Celta / Prisma"
+        - "Outro Veículo GM"
+    validations:
+      required: true
+
+  - type: input
+    id: hardware-multimedia
+    attributes:
+      label: Modelo da Central Multimídia Android
+      description: Informe a marca, chipset (ex: Allwinner T3/T5, UIS7862, PX5/PX6) ou modelo da central multimídia.
+      placeholder: "Ex: Multimídia Android genérica 7 polegadas (Chipset UIS7862 ou T3L)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: android-version
+    attributes:
+      label: Versão do Android
+      description: Selecione a versão do Android instalada no hardware da multimídia.
+      options:
+        - "Android 10 (API 29)"
+        - "Android 11 (API 30)"
+        - "Android 12 / 12L (API 31/32)"
+        - "Android 13 (API 33)"
+        - "Android 14 (API 34)"
+        - "Android 9 ou inferior (Legado)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: obd2-adapter
+    attributes:
+      label: Adaptador de Telemetria / Interface OBD2
+      description: Indique a interface ou adaptador OBD2 utilizado na comunicação com a ECU do veículo.
+      options:
+        - "ELM327 Bluetooth (v1.5 / v2.1)"
+        - "ELM327 Wi-Fi"
+        - "Módulo Custom ESP32 (CAN Bus / K-Line / Serial)"
+        - "Emulador OBD2 / Mock de Telemetria"
+        - "Nenhum / Não aplicável (Problema não relacionado a OBD2)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para Reproduzir
+      description: Descreva o passo a passo exato para reproduzir o problema.
+      placeholder: |
+        1. Parear a multimídia com o adaptador OBD2 via Bluetooth.
+        2. Abrir a tela do Painel 3D de telemetria.
+        3. Ativar o microfone do Jarvis por comando de voz.
+        4. Observar a interrupção da leitura de dados.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-vs-actual
+    attributes:
+      label: Comportamento Esperado vs. Ocorrido
+      description: O que você esperava que acontecesse e o que realmente ocorreu?
+      placeholder: |
+        Esperado: A telemetria continuar a 30 FPS enquanto o comando de voz é processado.
+        Ocorrido: O aplicativo fecha inesperadamente ou o painel trava.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs do Sistema (Logcat / Serial / Vosk)
+      description: Cole aqui logs relevantes gerados pelo Logcat, saída serial do ESP32 ou depuração do Vosk Speech Recognizer.
+      render: shell
+      placeholder: |
+        --------- beginning of crash
+        AndroidRuntime: FATAL EXCEPTION: ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots ou Gravações de Tela
+      description: Arraste e solte imagens ou links de vídeos demonstrando o problema ocorrido na central multimídia.
+      placeholder: "Arraste as capturas de tela aqui ou cole os links..."
+    validations:
+      required: false

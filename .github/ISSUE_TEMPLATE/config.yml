@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 Documentação Geral da Multimídia Celta
+    url: https://github.com/gilsonMartins/celta-launcher/blob/develop/docs/DOCUMENTACAO_MULTIMIDIA_CELTA.md
+    about: Consulte as especificações de hardware, pinagens e arquitetura da multimídia do Celta 2010.
+  - name: 🌿 Guia de Gitflow e Políticas de Branches
+    url: https://github.com/gilsonMartins/celta-launcher/blob/develop/docs/GITFLOW.md
+    about: Entenda como branches, pull requests e versões são gerenciadas no projeto.
+  - name: 💬 Discussões e Dúvidas da Comunidade
+    url: https://github.com/gilsonMartins/celta-launcher/discussions
+    about: Compartilhe ideias, tire dúvidas técnicas e debata melhorias para o sistema.
