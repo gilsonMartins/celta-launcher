@@ -13,6 +13,7 @@ import com.celta.launcher.data.MaintenanceItem
 import com.celta.launcher.data.ParkedLocation
 import com.celta.launcher.data.TripData
 import com.celta.launcher.domain.MaintenanceRepository
+import com.celta.launcher.domain.SafeDrivingPolicy
 import com.celta.launcher.domain.SettingsRepository
 import com.celta.launcher.domain.TelemetryConnectionState
 import com.celta.launcher.domain.TelemetryRepository
@@ -360,6 +361,8 @@ class MainScreenViewModel(
         _activeTab.value = tab
     }
 
+    private fun isDriving(): Boolean = SafeDrivingPolicy.isActive(telemetry.value)
+
     fun updateCar3DConfig(newConfig: Car3DConfiguration) {
         _car3DConfig.value = newConfig
     }
@@ -400,7 +403,7 @@ class MainScreenViewModel(
     fun openMaintenanceDialog() { _showMaintenanceDialog.value = true }
     fun closeMaintenanceDialog() { _showMaintenanceDialog.value = false }
 
-    fun openVoiceDialog() { _showVoiceDialog.value = true }
+    fun openVoiceDialog() { if (!isDriving()) _showVoiceDialog.value = true }
     fun closeVoiceDialog() { _showVoiceDialog.value = false }
 
     fun clearFaults() {
@@ -456,6 +459,7 @@ class MainScreenViewModel(
     }
 
     fun openVoiceAssistant() {
+        if (isDriving()) return
         voiceManager.openVisualAssistant()
     }
 

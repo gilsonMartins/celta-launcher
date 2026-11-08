@@ -21,6 +21,9 @@ const uint8_t LED_PIN = 2;
 
 // Alvo: dispositivo BLE com nome "OBDBLE" ou que contenha "OBD"
 const char *TARGET_NAME = "OBDBLE";
+// Configure o endereco BLE real do scanner antes de gravar.
+const char *TARGET_ADDRESS = "";
+const size_t MAX_BLE_RESPONSE = 512;
 const char *OBD_PROTOCOL = "ATSP0"; // ATSP0 = automatico (ou ATSP5 para ISO 14230-4 KWP)
 
 // UUIDs padrão de adaptadores OBD2 BLE (FFE0/FFE1, FFF0/FFF1, etc)
@@ -47,6 +50,7 @@ static bool bleScanning = false;
 
 static String bleBuffer = "";
 static bool promptReceived = false;
+static bool responseOverflow = false;
 
 enum State { S_SCAN, S_CONNECT, S_INIT, S_PROBE, S_RUN };
 State state = S_SCAN;
@@ -79,6 +83,11 @@ static void notifyCallback(
   bool isNotify) {
   for (size_t i = 0; i < length; i++) {
     char c = (char)pData[i];
+    if (bleBuffer.length() >= MAX_BLE_RESPONSE) {
+      responseOverflow = true;
+      if (c == '>') promptReceived = true;
+      continue;
+    }
     bleBuffer += c;
     if (c == '>') {
       promptReceived = true;
@@ -105,9 +114,8 @@ class MyAdvertisedDeviceCallbacks: public BLEAdvertisedDeviceCallbacks {
       Serial.printf("# BLE Encontrado: %s [%s]\n", devName.c_str(), advertisedDevice.getAddress().toString().c_str());
     }
 
-    if (devName.equalsIgnoreCase(TARGET_NAME) || 
-        devName.indexOf("OBD") >= 0 || 
-        advertisedDevice.getAddress().toString().equalsIgnoreCase("aa:bb:cc:11:22:33")) {
+    if (strlen(TARGET_ADDRESS) > 0 &&
+        advertisedDevice.getAddress().toString().equalsIgnoreCase(TARGET_ADDRESS)) {
       LOG("Dispositivo OBD2 BLE correspondente encontrado!");
       BLEDevice::getScan()->stop();
       if (targetDevice != nullptr) delete targetDevice;
@@ -132,6 +140,7 @@ String elmSend(const String &cmd, uint32_t timeoutMs) {
   if (!connected || (!pTxRxChar && !pRxChar)) return "";
   bleBuffer = "";
   promptReceived = false;
+  responseOverflow = false;
 
   String fullCmd = cmd + "\r";
   if (pRxChar) {
@@ -143,11 +152,11 @@ String elmSend(const String &cmd, uint32_t timeoutMs) {
   uint32_t t0 = millis();
   while (millis() - t0 < timeoutMs) {
     if (promptReceived) {
-      return bleBuffer;
+      return responseOverflow ? "" : bleBuffer;
     }
     delay(5);
   }
-  return bleBuffer;
+  return responseOverflow ? "" : bleBuffer;
 }
 
 bool connectToServer() {

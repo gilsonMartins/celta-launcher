@@ -85,14 +85,14 @@ class JarvisCommandRouter(
 
         if (pendingConfirmation != null && System.currentTimeMillis() <= confirmationExpiresAt) {
             when {
-                clean == "sim" || clean.contains("confirmar") || clean.contains("pode fazer") || clean.contains("prossiga") -> {
+                clean == "sim" || (clean.contains("confirmar") && !clean.contains("nao")) || clean.contains("pode fazer") || clean.contains("prossiga") -> {
                     val action = pendingConfirmation
                     pendingConfirmation = null
                     confirmationExpiresAt = 0L
                     action?.invoke()
                     return true
                 }
-                clean == "nao" || clean.contains("cancelar") || clean.contains("cancela") -> {
+                clean == "nao" || clean.contains("nao confirmar") || clean.contains("cancelar") || clean.contains("cancela") -> {
                     pendingConfirmation = null
                     confirmationExpiresAt = 0L
                     speakAndRespond("Ação cancelada.")
