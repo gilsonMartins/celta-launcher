@@ -292,6 +292,7 @@ private fun SmartTile(label: String, icon: ImageVector, color: Color, modifier: 
     }
 }
 
+@Immutable
 private data class InstalledApp(val packageName: String, val label: String, val icon: androidx.compose.ui.graphics.ImageBitmap)
 
 @Composable

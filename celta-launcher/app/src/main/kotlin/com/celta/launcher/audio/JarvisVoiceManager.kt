@@ -1,4 +1,4 @@
-package com.celta.launcher.audio
+﻿package com.celta.launcher.audio
 
 import android.content.Context
 import android.content.pm.PackageManager
@@ -79,7 +79,7 @@ class JarvisVoiceManager(
         val selected = preference.coerceIn(0, 2)
         if (selected == _microphonePreference.value) return
         _microphonePreference.value = selected
-        micSettings.edit().putInt("input", selected).apply()
+        scope.launch(ioDispatcher) { micSettings.edit().putInt("input", selected).apply() }
         recognitionJob?.cancel()
         recognitionJob = null
         startListening()

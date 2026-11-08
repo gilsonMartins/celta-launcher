@@ -1,4 +1,4 @@
-package com.celta.launcher.di
+﻿package com.celta.launcher.di
 
 import com.celta.launcher.audio.AudioAlertManager
 import com.celta.launcher.audio.JarvisCommandRouter
@@ -117,7 +117,10 @@ val presentationModule = module {
             voiceManager = get(),
             maintenanceManager = get(),
             tripComputer = get(),
-            defaultDispatcher = get(named(DISPATCHER_DEFAULT))
+            defaultDispatcher = get(named(DISPATCHER_DEFAULT)),
+            getMaintenanceItems = get(),
+            resetMaintenanceItemUseCase = get(),
+            resetTripUseCase = get()
         )
     }
 }

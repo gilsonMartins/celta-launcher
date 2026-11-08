@@ -1,4 +1,4 @@
-package com.celta.launcher.ui.main
+﻿package com.celta.launcher.ui.main
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,9 +10,12 @@ import com.celta.launcher.audio.JarvisVoiceManager
 import com.celta.launcher.audio.LocalMusicPlayer
 import com.celta.launcher.audio.VoiceAssistantState
 import com.celta.launcher.data.MaintenanceItem
-import com.celta.launcher.data.MaintenanceManager
+import com.celta.launcher.domain.MaintenanceRepository
 import com.celta.launcher.data.ParkedLocation
-import com.celta.launcher.data.TripComputer
+import com.celta.launcher.domain.TripCalculator
+import com.celta.launcher.domain.usecase.GetMaintenanceItemsUseCase
+import com.celta.launcher.domain.usecase.ResetMaintenanceItemUseCase
+import com.celta.launcher.domain.usecase.ResetTripUseCase
 import com.celta.launcher.data.TripData
 import com.celta.launcher.domain.SettingsRepository
 import com.celta.launcher.domain.TelemetryConnectionState
@@ -66,9 +69,12 @@ class MainScreenViewModel(
     val musicPlayer: LocalMusicPlayer,
     private val commandRouter: JarvisCommandRouter,
     val voiceManager: JarvisVoiceManager,
-    val maintenanceManager: MaintenanceManager,
-    val tripComputer: TripComputer,
-    private val defaultDispatcher: CoroutineDispatcher
+    val maintenanceManager: MaintenanceRepository,
+    val tripComputer: TripCalculator,
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val getMaintenanceItems: GetMaintenanceItemsUseCase = GetMaintenanceItemsUseCase(maintenanceManager),
+    private val resetMaintenanceItemUseCase: ResetMaintenanceItemUseCase = ResetMaintenanceItemUseCase(maintenanceManager),
+    private val resetTripUseCase: ResetTripUseCase = ResetTripUseCase(tripComputer)
 ) : ViewModel(), JarvisActionListener {
 
     // Estado físico/3D dos atuadores do Celta (Faróis, Pisca-Alerta, Giro 360)
@@ -127,7 +133,7 @@ class MainScreenViewModel(
     val lastVoiceText: StateFlow<String> = voiceManager.lastRecognizedText
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRecognizedText.value)
 
-    private val _maintenanceItems = MutableStateFlow(maintenanceManager.getMaintenanceItems())
+    private val _maintenanceItems = MutableStateFlow(getMaintenanceItems())
     val maintenanceItems: StateFlow<List<MaintenanceItem>> = _maintenanceItems.asStateFlow()
 
     val lastAssistantResponse: StateFlow<String> = commandRouter.lastAssistantResponse
@@ -143,7 +149,7 @@ class MainScreenViewModel(
         voiceManager.start()
 
         if (maintenanceManager.lastParkedLocation == null) {
-            maintenanceManager.lastParkedLocation = ParkedLocation(-3.1190, -60.0217, System.currentTimeMillis() - 7200000L)
+            viewModelScope.launch { maintenanceManager.saveParkedLocationAsync(ParkedLocation(-3.1190, -60.0217, System.currentTimeMillis() - 7200000L)) }
         }
 
         // Restaura o modo de telemetria salvo (ex.: USB Serial após religar o carro)
@@ -344,14 +350,15 @@ class MainScreenViewModel(
     }
 
     fun resetTrip() {
-        tripComputer.resetTrip()
+        resetTripUseCase()
         audioAlertManager.play(JarvisClip.TRIP_RESET)
     }
 
     fun resetMaintenanceItem(id: String) {
-        maintenanceManager.resetMaintenance(id)
-        _maintenanceItems.value = maintenanceManager.getMaintenanceItems()
-        audioAlertManager.play(JarvisClip.MAINT_UPDATED)
+        viewModelScope.launch {
+            _maintenanceItems.value = resetMaintenanceItemUseCase(id)
+            audioAlertManager.play(JarvisClip.MAINT_UPDATED)
+        }
     }
 
     fun toggleSourceMode() {
