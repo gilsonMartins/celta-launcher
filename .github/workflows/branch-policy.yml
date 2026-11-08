@@ -29,15 +29,9 @@ jobs:
           . scripts/policy/branch-policy.sh
           check_name "$HEAD"
           check_pr "$HEAD" "$BASE"
-      - name: Versão da release (obrigatória: bump SemVer)
+      - name: "Versão da release (bump SemVer obrigatório)"
         if: startsWith(github.head_ref, 'release/') && github.base_ref == 'main'
         run: bash scripts/policy/check-version.sh "${{ github.head_ref }}" origin/main
-      - name: Release só pode partir de develop/hotfix (versão deve ter sido aumentada)
-        if: startsWith(github.base_ref, 'release/')
-        run: |
-          git fetch origin main
-          base_ver=$(git show origin/main:version.txt | tr -d '[:space:]')
-          echo "Versão atual da main: $base_ver (a release deve aumentá-la antes do merge em main)"
 
   audit-direct-push:
     name: Auditoria de push direto
