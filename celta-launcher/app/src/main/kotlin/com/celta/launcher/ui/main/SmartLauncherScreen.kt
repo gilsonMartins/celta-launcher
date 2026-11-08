@@ -162,7 +162,7 @@ fun SmartLauncherShell(
                 ) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xFFFFD58F), modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("MODO SEGURO · ações detalhadas bloqueadas acima de ${SafeDrivingPolicy.ACTIVATION_SPEED_KMH.toInt()} km/h", color = Color(0xFFFFE5B5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("MODO SEGURO · Jarvis visual bloqueado acima de ${SafeDrivingPolicy.ACTIVATION_SPEED_KMH.toInt()} km/h", color = Color(0xFFFFE5B5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (narrow) {
@@ -196,7 +196,7 @@ fun SmartLauncherShell(
                                 Text(telemetry.rpm?.let { "${it.toInt()} rpm" } ?: "— rpm", color = Muted, fontSize = if (phone) 16.sp else 20.sp)
                             }
                             Box(Modifier.weight(1.15f).fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                                .clickable(enabled = !safeDriving) { if (safeDriving) onBlockedAction() else onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
+                                .clickable { onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
                                 Image(painterResource(R.drawable.celta_hero), "Celta prata. Abrir informações do veículo",
                                     Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                             }
@@ -229,7 +229,7 @@ fun SmartLauncherShell(
                                 color = Muted, fontSize = if (compact) 22.sp else 28.sp)
                         }
                         Box(Modifier.weight(1.38f).fillMaxHeight().clip(RoundedCornerShape(20.dp))
-                            .clickable(enabled = !safeDriving) { if (safeDriving) onBlockedAction() else onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
+                            .clickable { onSelectTab(AppScreenTab.GARAGE_3D) }, contentAlignment = Alignment.Center) {
                             Image(painterResource(R.drawable.celta_hero), "Celta prata. Abrir informações do veículo",
                                 Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                         }
@@ -268,7 +268,7 @@ fun SmartLauncherShell(
                 }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SmartTile("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59), Modifier.weight(1f), small = phone) { openPackage(context, "com.nwd.android.phone") }
-                    SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), small = phone, onClick = { if (safeDriving) onBlockedAction() else showApps = true }, enabled = !safeDriving)
+                    SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), small = phone, onClick = { showApps = true })
                     SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), small = phone, onClick = onOpenVoice, enabled = !safeDriving)
                 }
             } else Row(Modifier.fillMaxWidth().height(if (compact) 100.dp else 148.dp),
@@ -277,7 +277,7 @@ fun SmartLauncherShell(
                 SmartTile("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1), Modifier.weight(1f), onClick = onToggleMusic)
                 SmartTile("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17), Modifier.weight(1f)) { openPackage(context, "com.nwd.radio") }
                 SmartTile("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59), Modifier.weight(1f)) { openPackage(context, "com.nwd.android.phone") }
-                SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), onClick = { if (safeDriving) onBlockedAction() else showApps = true }, enabled = !safeDriving)
+                    SmartTile("Apps", Icons.Rounded.GridView, Color(0xFF246BE0), Modifier.weight(1f), onClick = { showApps = true })
                 SmartTile("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF7047D4), Modifier.weight(1f), onClick = onOpenVoice, enabled = !safeDriving)
             }
         }
