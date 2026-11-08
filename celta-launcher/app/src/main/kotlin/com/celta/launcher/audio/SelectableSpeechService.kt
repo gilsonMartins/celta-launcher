@@ -16,7 +16,10 @@ import java.io.IOException
 
 /** Captura com seleção de entrada; Android pode recusar ou alterar o roteamento. */
 class SelectableSpeechService @SuppressLint("MissingPermission") constructor(
-    context: Context, private val recognizer: Recognizer, private val preference: Int
+    context: Context,
+    private val recognizer: Recognizer,
+    private val preference: Int,
+    private val onAudioMetrics: (rms: Double, peak: Int, routedDeviceType: Int?, elapsedRealtimeMs: Long) -> Unit = { _, _, _, _ -> }
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private val recorder: AudioRecord
@@ -49,12 +52,28 @@ class SelectableSpeechService @SuppressLint("MissingPermission") constructor(
         worker = Thread {
             val buffer = ShortArray(3200)
             var wasPaused = false
+            var metricsCounter = 0
             while (running) {
                 val count = recorder.read(buffer, 0, buffer.size)
                 if (!running) break
                 if (count < 0) { handler.post { listener.onError(IOException("Erro ao ler microfone: $count")) }; break }
                 if (paused) { wasPaused = true; continue }
                 if (wasPaused) { recognizer.reset(); wasPaused = false }
+                if (++metricsCounter >= 5) {
+                    metricsCounter = 0
+                    var sumSquares = 0.0
+                    var peak = 0
+                    for (index in 0 until count) {
+                        val sample = buffer[index].toInt()
+                        val absolute = kotlin.math.abs(sample)
+                        if (absolute > peak) peak = absolute
+                        sumSquares += sample.toDouble() * sample.toDouble()
+                    }
+                    val rms = if (count > 0) kotlin.math.sqrt(sumSquares / count) else 0.0
+                    val routedType = recorder.routedDevice?.type
+                    val elapsed = android.os.SystemClock.elapsedRealtime()
+                    handler.post { if (running) onAudioMetrics(rms, peak, routedType, elapsed) }
+                }
                 try {
                     val isFinal = recognizer.acceptWaveForm(buffer, count)
                     val result = if (isFinal) recognizer.result else recognizer.partialResult
@@ -62,7 +81,7 @@ class SelectableSpeechService @SuppressLint("MissingPermission") constructor(
                 } catch (e: Exception) { handler.post { listener.onError(e) }; break }
             }
         }.apply { name = "JarvisAudioCapture"; start() }
-        Log.i("JarvisCapture", "Entrada solicitada=$preference; rota=${recorder.routedDevice?.type}")
+        Log.i("JarvisCapture", "Entrada solicitada=$preference; rota=${recorder.routedDevice?.type}; sampleRate=16000; buffer=${recorder.bufferSizeInFrames}")
         return true
     }
     fun setPause(value: Boolean) { paused = value }

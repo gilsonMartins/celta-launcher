@@ -14,6 +14,7 @@ import org.vosk.android.SpeechService
  */
 sealed interface VoskSpeechEvent {
     data object ListeningStarted : VoskSpeechEvent
+    data class AudioMetrics(val rms: Double, val peak: Int, val routedDeviceType: Int?, val elapsedRealtimeMs: Long) : VoskSpeechEvent
     data class Partial(val hypothesisJson: String) : VoskSpeechEvent
     data class Result(val hypothesisJson: String) : VoskSpeechEvent
     data class FinalResult(val hypothesisJson: String) : VoskSpeechEvent
@@ -90,9 +91,11 @@ class VoskSpeechDataSource(
         }
         val appContext = context
 
-        if (microphonePreference != 0 && appContext != null) {
+        if (appContext != null) {
             val selectable = try {
-                SelectableSpeechService(appContext, recognizer, microphonePreference)
+                SelectableSpeechService(appContext, recognizer, microphonePreference) { rms, peak, routedType, elapsedMs ->
+                    trySend(VoskSpeechEvent.AudioMetrics(rms, peak, routedType, elapsedMs))
+                }
             } catch (e: Exception) {
                 runCatching { recognizer.close() }
                 throw e
