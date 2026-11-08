@@ -23,7 +23,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       # Mesmo script usado pelos hooks locais (paridade local/CI)
       - run: bash scripts/ci-local.sh
       - uses: actions/upload-artifact@v4
