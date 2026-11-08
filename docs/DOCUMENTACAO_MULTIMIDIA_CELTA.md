@@ -1,4 +1,4 @@
-# 🏎️ Central Multimídia Celta 2010 • Documentação Técnica Completa
+﻿# 🏎️ Central Multimídia Celta 2010 • Documentação Técnica Completa
 
 > **Projeto:** Car Launcher 3D, Telemetria OBD2 & Assistente Veicular Offline  
 > **Veículo Alvo:** Chevrolet Celta 2010 1.0 Flex (ECU Multec/Delphi • ISO 9141-2)  
@@ -124,13 +124,13 @@ O firmware [`obd2_gateway.ino`](file:///C:/Users/samar/Documents/antigravity/coo
   - Processador de som DSP dedicado (`com.nwd.audioset`) e rádio FM/AM (`com.nwd.radio.service`).
 
 ### Scripts PowerShell Desenvolvidos para a Central:
-1. **[`otimizar_adak.ps1`](file:///C:/Users/samar/Documents/antigravity/cool-franklin/otimizar_adak.ps1):**
+1. **[`otimizar_adak.ps1`](../scripts/otimizar_adak.ps1):**
    - Congela serviços desnecessários em segundo plano para liberar os **2GB de RAM**.
    - Reduz as escalas de animação do Android (`window_animation_scale`, `transition_animation_scale`, `animator_duration_scale`) de `1.0x` para `0.5x`.
    - Ajusta o buffer de renderização para garantir 60 FPS no Launcher 3D.
-2. **[`restaurar_adak.ps1`](file:///C:/Users/samar/Documents/antigravity/cool-franklin/restaurar_adak.ps1):**
+2. **[`restaurar_adak.ps1`](../scripts/restaurar_adak.ps1):**
    - Reverte instantaneamente todas as modificações aos padrões de fábrica com segurança.
-3. **[`extrair_apks.ps1`](file:///C:/Users/samar/Documents/antigravity/cool-franklin/extrair_apks.ps1):**
+3. **[`extrair_apks.ps1`](../scripts/extrair_apks.ps1):**
    - Extrai automaticamente todos os pacotes nativos da partição `/system/app/` da central para a pasta local [`extracted_apks/`](file:///C:/Users/samar/Documents/antigravity/cool-franklin/extracted_apks).
 
 ---
