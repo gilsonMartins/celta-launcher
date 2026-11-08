@@ -1,0 +1,67 @@
+name: "💡 Solicitação de Funcionalidade (Feature Request)"
+description: "Proponha uma nova funcionalidade ou melhoria para o ecossistema da multimídia do Celta."
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por contribuir com ideias para o projeto Celta Launcher! Detalhe abaixo a nova funcionalidade ou melhoria planejada para a central multimídia do Chevrolet Celta 2010.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Resumo da Funcionalidade Proposta
+      description: Uma explicação concisa da funcionalidade desejada.
+      placeholder: Ex: Alerta sonoro de temperatura do motor via síntese de voz (TTS) ao ultrapassar 95°C.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: automotive-module
+    attributes:
+      label: Módulo Automotivo Alvo
+      description: Em qual subsistema essa melhoria se enquadra?
+      options:
+        - "Painel de Instrumentos 3D (Cluster Digital / Filament)"
+        - "Telemetria OBD2 e Diagnóstico (ELM327 / ESP32)"
+        - "Assistente de Voz Offline (Jarvis / Vosk)"
+        - "Conectividade e Periféricos (Bluetooth, USB, Câmera de Ré)"
+        - "Gestão de Energia e Inicialização Veicular"
+        - "Arquitetura e Infraestrutura Geral"
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivação e Caso de Uso no Contexto Automotivo
+      description: Por que essa funcionalidade é importante? Qual problema real de direção, telemetria ou usabilidade ela resolve no Celta 2010?
+      placeholder: Ex: Durante a condução noturna, olhar fixamente para a tela pode causar distração perigosa. Alertas de áudio pelo Jarvis permitem manter os olhos na estrada.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution-suggestion
+    attributes:
+      label: Solução Sugerida e Mockups
+      description: Como você imagina a implementação técnica ou o fluxo visual de telas/componentes?
+      placeholder: Descreva fluxos de estado, arquitetura de componentes Compose, mockups ou links visuais.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas Consideradas
+      description: Quais outras abordagens ou soluções alternativas você avaliou antes de sugerir esta proposta?
+      placeholder: Ex: Utilizar um display secundário via ESP32 ou sinalizador luminoso simples.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribution-readiness
+    attributes:
+      label: Participação na Implementação
+      options:
+        - label: Estou disponível para submeter um Pull Request ou testar o protótipo na bancada/veículo.
