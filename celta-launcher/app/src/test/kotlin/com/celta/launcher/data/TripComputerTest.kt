@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.celta.launcher.model.VehicleTelemetry
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +24,7 @@ class TripComputerTest {
     fun setUp() {
         maintenanceManager = mockk(relaxed = true) {
             every { fuelPricePerLiter } returns 6.00f
+            every { loadSavedTripData() } returns null
         }
         tripComputer = TripComputer(maintenanceManager)
     }
@@ -115,5 +117,43 @@ class TripComputerTest {
 
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `recalculateCost recalcula custo da viagem quando o preco do combustivel e atualizado`() =
+        runTest(testDispatcher) {
+            // Arrange
+            tripComputer.tripData.test {
+                val initial = awaitItem()
+                assertEquals(1.15f * 6.00f, initial.costReais, 0.001f)
+
+                // Act
+                every { maintenanceManager.fuelPricePerLiter } returns 5.50f
+                tripComputer.recalculateCost()
+
+                // Assert
+                val updated = awaitItem()
+                assertEquals(1.15f * 5.50f, updated.costReais, 0.001f)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `updateTelemetry incrementa hodometro automatico ao acumular 1 km inteiro`() =
+        runTest(testDispatcher) {
+            // Arrange
+            every { maintenanceManager.currentOdometerKm } returns 142500
+            var fakeClock = 10_000L
+            val computer = TripComputer(maintenanceManager, clock = { fakeClock })
+
+            // Act: inicializa timestamp e percorre 10 passes de 360 km/h por 1s (= 0.1 km cada -> 1.0 km total)
+            computer.updateTelemetry(VehicleTelemetry(speed = 360f, rpm = 3000f, tps = 30f))
+            repeat(10) {
+                fakeClock += 1_000L
+                computer.updateTelemetry(VehicleTelemetry(speed = 360f, rpm = 3000f, tps = 30f))
+            }
+
+            // Assert
+            verify(atLeast = 1) { maintenanceManager.currentOdometerKm = 142501 }
         }
 }

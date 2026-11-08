@@ -1,4 +1,4 @@
-﻿package com.celta.launcher.di
+package com.celta.launcher.di
 
 import com.celta.launcher.audio.AudioAlertManager
 import com.celta.launcher.audio.JarvisCommandRouter
@@ -26,6 +26,8 @@ import com.celta.launcher.domain.usecase.ResetMaintenanceItemUseCase
 import com.celta.launcher.domain.usecase.ResetTripUseCase
 import com.celta.launcher.domain.usecase.SimulateTelemetryFaultUseCase
 import com.celta.launcher.domain.usecase.ToggleTelemetrySourceUseCase
+import com.celta.launcher.domain.usecase.UpdateFuelPriceUseCase
+import com.celta.launcher.domain.usecase.UpdateOdometerUseCase
 import com.celta.launcher.ui.main.MainScreenViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -100,6 +102,8 @@ val domainModule = module {
     factory { GetMaintenanceItemsUseCase(get()) }
     factory { ResetMaintenanceItemUseCase(get()) }
     factory { ResetTripUseCase(get()) }
+    factory { UpdateFuelPriceUseCase(get(), get()) }
+    factory { UpdateOdometerUseCase(get()) }
 }
 
 val presentationModule = module {
@@ -120,7 +124,9 @@ val presentationModule = module {
             defaultDispatcher = get(named(DISPATCHER_DEFAULT)),
             getMaintenanceItems = get(),
             resetMaintenanceItemUseCase = get(),
-            resetTripUseCase = get()
+            resetTripUseCase = get(),
+            updateFuelPriceUseCase = get(),
+            updateOdometerUseCase = get()
         )
     }
 }
