@@ -135,7 +135,13 @@ fun MainScreen(
         }
     ) {
         when (uiState.activeTab) {
-            AppScreenTab.GARAGE_3D -> VehicleInfoScreen(uiState.telemetry)
+            AppScreenTab.GARAGE_3D -> VehicleHubScreen(
+                telemetry = uiState.telemetry,
+                config = uiState.car3DConfig,
+                onUpdateConfig = { viewModel.updateCar3DConfig(it) },
+                onSelectPreset = { viewModel.selectCarPreset(it) },
+                onUpdateProfileNode = { index, x, y -> viewModel.updateProfileNode(index, x, y) }
+            )
             AppScreenTab.DIAGNOSTICS -> DiagnosticsFuelScreen(
                 telemetry = uiState.telemetry, tripData = uiState.tripData,
                 activeFaultCount = uiState.activeFaults.size,

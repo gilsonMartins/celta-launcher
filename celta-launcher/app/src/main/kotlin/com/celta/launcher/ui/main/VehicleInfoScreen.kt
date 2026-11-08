@@ -1,14 +1,16 @@
 package com.celta.launcher.ui.main
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
+
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.celta.launcher.model.VehicleTelemetry
 import com.celta.launcher.ui.designsystem.atoms.AutomotiveIcon
@@ -27,6 +31,13 @@ import com.celta.launcher.ui.designsystem.tokens.AutomotiveSpacing
 import com.celta.launcher.ui.designsystem.tokens.AutomotiveTypography
 import java.util.Locale
 
+/**
+ * Tela de Informações e Telemetria Detalhada do Veículo (Chevrolet Celta VHC-E 1.0).
+ * Refatorada em conformidade com o Atomic Design System Veicular:
+ * - Alta legibilidade para condução veicular (UDF, tipografia padronizada e contraste de cores);
+ * - Layout responsivo adaptado para Widescreen, Paisagem Compacta e Retrato;
+ * - Visualização de sensores da ECU Multec H (ECT, TPS, STFT, LTFT, IAT e Tensão).
+ */
 @Composable
 fun VehicleInfoScreen(
     telemetry: VehicleTelemetry,
@@ -46,53 +57,11 @@ fun VehicleInfoScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.md)
         ) {
-            // Header com status da conexão
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AutomotiveColors.Surface)
-                    .padding(horizontal = AutomotiveSpacing.md, vertical = AutomotiveSpacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
-                ) {
-                    AutomotiveIcon(
-                        imageVector = Icons.Rounded.DirectionsCar,
-                        contentDescription = "Veículo",
-                        tint = AutomotiveColors.Mint,
-                        size = AutomotiveIconSize.STANDARD
-                    )
-                    Text(
-                        text = "Chevrolet Celta VHC-E 1.0",
-                        style = AutomotiveTypography.TitleMedium
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
-                ) {
-                    StatusIndicatorDot(
-                        color = if (telemetry.status == "ok" && telemetry.hasFreshReading()) AutomotiveColors.Mint else AutomotiveColors.Amber
-                    )
-                    Text(
-                        text = when {
-                            telemetry.status == "demo" -> "Modo Demonstração"
-                            !telemetry.hasAnyReading -> "Aguardando Leitura"
-                            telemetry.hasFreshReading() -> "ECU Conectada"
-                            else -> "Leitura Antiga"
-                        },
-                        style = AutomotiveTypography.BodySmall,
-                        color = AutomotiveColors.TextSecondary
-                    )
-                }
-            }
+            // Header do Veículo e Estado da Conexão ECU
+            VehicleHeaderStatusCard(telemetry = telemetry)
 
             if (isLandscape) {
-                // Layout em 2 colunas para Paisagem (Landscape / Widescreen)
+                // Layout 2 Colunas para Widescreen / Paisagem
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.md)
@@ -101,52 +70,153 @@ fun VehicleInfoScreen(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.md)
                     ) {
-                        EngineHealthCard(telemetry)
-                        InjectionCard(telemetry)
+                        EngineThermalHealthCard(telemetry = telemetry)
+                        FuelInjectionDiagnosticsCard(telemetry = telemetry)
                     }
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.md)
                     ) {
-                        ElectricalHealthCard(telemetry)
-                        SensorsSummaryCard(telemetry)
+                        ElectricalSystemCard(telemetry = telemetry)
+                        AirIntakeSensorsCard(telemetry = telemetry)
                     }
                 }
             } else {
-                // Layout em 1 coluna para Retrato (Smartphone Vertical)
-                EngineHealthCard(telemetry)
-                ElectricalHealthCard(telemetry)
-                InjectionCard(telemetry)
-                SensorsSummaryCard(telemetry)
+                // Layout Coluna Única para Smartphones em Modo Retrato
+                EngineThermalHealthCard(telemetry = telemetry)
+                ElectricalSystemCard(telemetry = telemetry)
+                FuelInjectionDiagnosticsCard(telemetry = telemetry)
+                AirIntakeSensorsCard(telemetry = telemetry)
             }
         }
     }
 }
 
 @Composable
-private fun EngineHealthCard(telemetry: VehicleTelemetry) {
-    InfoSectionCard(title = "Motor VHC-E & Arrefecimento", icon = Icons.Rounded.Speed) {
-        InfoDataRow(
-            label = "Velocidade Atual",
+private fun VehicleHeaderStatusCard(
+    telemetry: VehicleTelemetry,
+    modifier: Modifier = Modifier
+) {
+    val isOk = telemetry.status == "ok" && telemetry.hasFreshReading()
+    val statusColor = if (isOk) AutomotiveColors.Mint else AutomotiveColors.Amber
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(AutomotiveColors.Surface)
+            .border(1.dp, AutomotiveColors.BorderSubtle, RoundedCornerShape(16.dp))
+            .padding(horizontal = AutomotiveSpacing.md, vertical = AutomotiveSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
+        ) {
+            AutomotiveIcon(
+                imageVector = Icons.Rounded.DirectionsCar,
+                contentDescription = "Veículo",
+                tint = AutomotiveColors.Mint,
+                size = AutomotiveIconSize.STANDARD
+            )
+            Column {
+                Text(
+                    text = "CHEVROLET CELTA 1.0 VHC-E",
+                    style = AutomotiveTypography.TitleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = AutomotiveColors.TextPrimary
+                )
+                Text(
+                    text = "Injeção Eletrônica Delphi Multec H · Flexpower",
+                    style = AutomotiveTypography.BodyExtraSmall,
+                    color = AutomotiveColors.TextSecondary
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
+        ) {
+            StatusIndicatorDot(color = statusColor)
+            Text(
+                text = when {
+                    telemetry.status == "demo" -> "Modo Demonstração"
+                    !telemetry.hasAnyReading -> "Aguardando Leitura"
+                    telemetry.hasFreshReading() -> "ECU Conectada"
+                    else -> "Leitura Antiga"
+                },
+                style = AutomotiveTypography.BodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = statusColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun EngineThermalHealthCard(
+    telemetry: VehicleTelemetry,
+    modifier: Modifier = Modifier
+) {
+    val tempColor = when {
+        telemetry.isOverheatingCritical -> AutomotiveColors.Red
+        telemetry.isOverheatingWarning -> AutomotiveColors.Amber
+        else -> AutomotiveColors.Mint
+    }
+
+    VehicleSectionCard(
+        title = "MOTOR VHC-E & ARREFECIMENTO",
+        icon = Icons.Rounded.DeviceThermostat,
+        accentColor = tempColor,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = if (telemetry.isOverheating) "ALERTA: SUPERHEAT!" else "Faixa Nominal Operacional (82-92°C)",
+                    style = AutomotiveTypography.BodySmall,
+                    color = tempColor
+                )
+            }
+            Text(
+                text = "${telemetry.displayCoolant}°C",
+                style = AutomotiveTypography.TitleMedium.copy(fontWeight = FontWeight.Black),
+                color = tempColor
+            )
+        }
+
+        // Barra de Temperatura
+        val progress = ((telemetry.coolant ?: 88f) / 120f).coerceIn(0f, 1f)
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp)),
+            color = tempColor,
+            trackColor = AutomotiveColors.SurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        VehicleMetricRow(
+            label = "Velocidade Dinâmica",
             value = telemetry.speed?.let { "${it.toInt()}" } ?: "—",
             unit = "km/h",
             icon = Icons.Rounded.Speed
         )
-        InfoDataRow(
-            label = "Rotação do Motor",
+        VehicleMetricRow(
+            label = "Rotação Atual",
             value = telemetry.rpm?.let { "${it.toInt()}" } ?: "—",
             unit = "rpm",
-            icon = Icons.Rounded.RotateRight
+            icon = Icons.AutoMirrored.Rounded.RotateRight
         )
-        InfoDataRow(
-            label = "Temperatura do Motor (ECT)",
-            value = telemetry.coolant?.let { "${it.toInt()}" } ?: "—",
-            unit = "°C",
-            icon = Icons.Rounded.DeviceThermostat,
-            valueColor = if (telemetry.isOverheating) AutomotiveColors.Red else AutomotiveColors.Mint
-        )
-        InfoDataRow(
-            label = "Posição Borboleta (TPS)",
+        VehicleMetricRow(
+            label = "Abertura Borboleta (TPS)",
             value = telemetry.tps?.let { String.format(Locale.forLanguageTag("pt-BR"), "%.0f", it) } ?: "—",
             unit = "%",
             icon = Icons.Rounded.Tune
@@ -155,21 +225,47 @@ private fun EngineHealthCard(telemetry: VehicleTelemetry) {
 }
 
 @Composable
-private fun ElectricalHealthCard(telemetry: VehicleTelemetry) {
+private fun ElectricalSystemCard(
+    telemetry: VehicleTelemetry,
+    modifier: Modifier = Modifier
+) {
     val volt = telemetry.volt
     val isCharging = volt != null && volt >= 13.5f
+    val voltColor = if (telemetry.isBatteryLow) AutomotiveColors.Amber else AutomotiveColors.Mint
 
-    InfoSectionCard(title = "Sistema Elétrico & Alternador", icon = Icons.Rounded.Bolt) {
-        InfoDataRow(
-            label = "Tensão da Bateria (ATRV)",
+    VehicleSectionCard(
+        title = "SISTEMA ELÉTRICO & ALTERNADOR",
+        icon = Icons.Rounded.Bolt,
+        accentColor = voltColor,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (isCharging) "Alternador Gerando Carga" else "Sem Carga / Tensão Baixa",
+                style = AutomotiveTypography.BodySmall,
+                color = voltColor
+            )
+            Text(
+                text = String.format(Locale.forLanguageTag("pt-BR"), "%.1f V", telemetry.displayVoltage),
+                style = AutomotiveTypography.TitleMedium.copy(fontWeight = FontWeight.Black),
+                color = voltColor
+            )
+        }
+
+        VehicleMetricRow(
+            label = "Tensão Nominal da Bateria",
             value = volt?.let { String.format(Locale.forLanguageTag("pt-BR"), "%.1f", it) } ?: "—",
             unit = "V",
             icon = Icons.Rounded.BatteryStd,
-            valueColor = if (telemetry.isBatteryLow) AutomotiveColors.Amber else AutomotiveColors.Mint
+            valueColor = voltColor
         )
-        InfoDataRow(
-            label = "Status do Alternador",
-            value = if (isCharging) "Carga Nominal" else "Abaixo de 13.5V",
+        VehicleMetricRow(
+            label = "Regulador de Voltagem",
+            value = if (isCharging) "13.5V - 14.5V (OK)" else "< 13.5V (Alerta)",
             unit = "",
             icon = Icons.Rounded.Power,
             valueColor = if (isCharging) AutomotiveColors.Mint else AutomotiveColors.Amber
@@ -178,73 +274,105 @@ private fun ElectricalHealthCard(telemetry: VehicleTelemetry) {
 }
 
 @Composable
-private fun InjectionCard(telemetry: VehicleTelemetry) {
-    InfoSectionCard(title = "Injeção Multec H & Mistura", icon = Icons.Rounded.LocalGasStation) {
-        InfoDataRow(
+private fun FuelInjectionDiagnosticsCard(
+    telemetry: VehicleTelemetry,
+    modifier: Modifier = Modifier
+) {
+    VehicleSectionCard(
+        title = "INJEÇÃO ELETRÔNICA MULTEC H",
+        icon = Icons.Rounded.LocalGasStation,
+        accentColor = AutomotiveColors.Blue,
+        modifier = modifier
+    ) {
+        Text(
+            text = "Correções Lambda e Mistura Ar/Combustível",
+            style = AutomotiveTypography.BodySmall,
+            color = AutomotiveColors.TextSecondary
+        )
+
+        VehicleMetricRow(
             label = "Ajuste Curto Prazo (STFT)",
             value = telemetry.stft?.let { String.format(Locale.forLanguageTag("pt-BR"), "%+.1f", it) } ?: "—",
             unit = "%",
-            icon = Icons.Rounded.Compress
+            icon = Icons.Rounded.Compress,
+            valueColor = when {
+                telemetry.stft != null && kotlin.math.abs(telemetry.stft!!) > 15f -> AutomotiveColors.Amber
+                else -> AutomotiveColors.Mint
+            }
         )
-        InfoDataRow(
+        VehicleMetricRow(
             label = "Ajuste Longo Prazo (LTFT)",
             value = telemetry.ltft?.let { String.format(Locale.forLanguageTag("pt-BR"), "%+.1f", it) } ?: "—",
             unit = "%",
-            icon = Icons.Rounded.Timeline
+            icon = Icons.Rounded.Timeline,
+            valueColor = when {
+                telemetry.ltft != null && kotlin.math.abs(telemetry.ltft!!) > 15f -> AutomotiveColors.Amber
+                else -> AutomotiveColors.Mint
+            }
         )
     }
 }
 
 @Composable
-private fun SensorsSummaryCard(telemetry: VehicleTelemetry) {
-    InfoSectionCard(title = "Sensores de Admissão", icon = Icons.Rounded.Sensors) {
-        InfoDataRow(
-            label = "Temp. Ar Admissão (IAT)",
+private fun AirIntakeSensorsCard(
+    telemetry: VehicleTelemetry,
+    modifier: Modifier = Modifier
+) {
+    VehicleSectionCard(
+        title = "ADMISSÃO DE AR & SENSORES",
+        icon = Icons.Rounded.Sensors,
+        accentColor = AutomotiveColors.Purple,
+        modifier = modifier
+    ) {
+        VehicleMetricRow(
+            label = "Temperatura do Ar (IAT)",
             value = telemetry.iat?.let { "${it.toInt()}" } ?: "—",
             unit = "°C",
-            icon = Icons.Rounded.Air
+            icon = Icons.Rounded.Air,
+            valueColor = AutomotiveColors.TextPrimary
         )
     }
 }
 
 @Composable
-private fun InfoSectionCard(
+private fun VehicleSectionCard(
     title: String,
     icon: ImageVector,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AutomotiveColors.Surface)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(AutomotiveColors.Surface)
+            .border(1.dp, AutomotiveColors.BorderSubtle, RoundedCornerShape(16.dp))
+            .padding(AutomotiveSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
     ) {
-        Column(
-            modifier = Modifier.padding(AutomotiveSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
-            ) {
-                AutomotiveIcon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    size = AutomotiveIconSize.COMPACT,
-                    tint = AutomotiveColors.Mint
-                )
-                Text(
-                    text = title,
-                    style = AutomotiveTypography.TitleSmall,
-                    color = AutomotiveColors.Mint
-                )
-            }
-            content()
+            AutomotiveIcon(
+                imageVector = icon,
+                contentDescription = title,
+                size = AutomotiveIconSize.COMPACT,
+                tint = accentColor
+            )
+            Text(
+                text = title,
+                style = AutomotiveTypography.TitleSmall,
+                color = accentColor
+            )
         }
+        content()
     }
 }
 
 @Composable
-private fun InfoDataRow(
+private fun VehicleMetricRow(
     label: String,
     value: String,
     unit: String,
