@@ -92,7 +92,7 @@ APKs NWD analisados (Clean-Room, apenas como especificação): `com.nwd.can.sett
 ### 3.4 Assistente de Voz "Jarvis" — `audio/`
 | Arquivo | Função |
 |---|---|
-| `JarvisVoiceManager.kt` | Reconhecimento offline com Vosk (`vosk-model-small-pt-0.3`, pt-BR) |
+| `JarvisVoiceManager.kt` | Reconhecimento offline com Vosk e modelo embarcado em `model-pt` |
 | `JarvisCommandRouter.kt` | Gramática veicular: abrir telas/apps, música, relatórios de motor/bateria/temperatura, apagar DTC, reset de trip, silenciar/reativar |
 | `AudioAlertManager.kt` (977 linhas) | Reprodução das vozes neurais, **sequenciamento PCM** para frases dinâmicas (números, horas, unidades) e alertas automáticos |
 | `LocalMusicPlayer.kt` | Player de música local controlado por voz |
