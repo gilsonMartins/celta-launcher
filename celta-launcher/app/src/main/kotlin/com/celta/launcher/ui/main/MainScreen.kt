@@ -59,10 +59,6 @@ fun MainScreen(
     val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val safeDriving = SafeDrivingPolicy.isActive(uiState.telemetry)
-    LaunchedEffect(safeDriving) {
-        if (safeDriving && uiState.activeTab != AppScreenTab.CLUSTER) viewModel.selectTab(AppScreenTab.CLUSTER)
-    }
-
     // 1. Diálogos Interativos (Modais)
     if (uiState.showDtcDialog) {
         DtcScannerDialog(
@@ -109,11 +105,7 @@ fun MainScreen(
         telemetry = uiState.telemetry,
         sourceMode = uiState.sourceMode,
         activeTab = uiState.activeTab,
-        onSelectTab = { tab ->
-            if (safeDriving && tab != AppScreenTab.CLUSTER) {
-                Toast.makeText(context, "Modo seguro: tela detalhada indisponível em movimento", Toast.LENGTH_SHORT).show()
-            } else viewModel.selectTab(tab)
-        },
+        onSelectTab = { tab -> viewModel.selectTab(tab) },
         onToggleMode = { viewModel.toggleSourceMode() },
         onOpenVoice = {
             if (safeDriving) Toast.makeText(context, "Modo seguro: Jarvis visual indisponível em movimento", Toast.LENGTH_SHORT).show()
