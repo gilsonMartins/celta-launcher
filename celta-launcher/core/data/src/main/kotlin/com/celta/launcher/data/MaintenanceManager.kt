@@ -16,11 +16,11 @@ class MaintenanceManager(
 
     override var currentOdometerKm: Int
         get() = prefs.getInt("pref_odometer_km", 142500)
-        set(value) = prefs.edit().putInt("pref_odometer_km", value).apply()
+        set(value) = prefs.edit().putInt("pref_odometer_km", value.coerceIn(0, 999_999)).apply()
 
     override var fuelPricePerLiter: Float
         get() = prefs.getFloat("pref_fuel_price", 5.89f)
-        set(value) = prefs.edit().putFloat("pref_fuel_price", value).apply()
+        set(value) = prefs.edit().putFloat("pref_fuel_price", value.coerceIn(1.0f, 25.0f)).apply()
 
     override var lastParkedLocation: ParkedLocation?
         get() {
@@ -67,5 +67,43 @@ class MaintenanceManager(
 
     override suspend fun saveParkedLocationAsync(location: ParkedLocation?) = withContext(ioDispatcher) {
         lastParkedLocation = location
+    }
+
+    override suspend fun updateFuelPriceAsync(pricePerLiter: Float) = withContext(ioDispatcher) {
+        fuelPricePerLiter = pricePerLiter
+    }
+
+    override suspend fun updateOdometerAsync(odometerKm: Int) = withContext(ioDispatcher) {
+        currentOdometerKm = odometerKm
+    }
+
+    override fun loadSavedTripData(): TripData? {
+        if (!prefs.contains("trip_distance_km")) return null
+        val distance = prefs.getFloat("trip_distance_km", 0f)
+        val fuel = prefs.getFloat("trip_fuel_liters", 0f)
+        val avgCons = prefs.getFloat("trip_avg_cons", 0f)
+        val avgSpeed = prefs.getFloat("trip_avg_speed", 0f)
+        val ecoScore = prefs.getInt("trip_eco_score", 92)
+        val duration = prefs.getLong("trip_duration_sec", 0L)
+        return TripData(
+            distanceKm = distance,
+            fuelConsumedLiters = fuel,
+            costReais = fuel * fuelPricePerLiter,
+            averageConsumptionKmPerL = avgCons,
+            averageSpeedKmH = avgSpeed,
+            ecoScore = ecoScore,
+            tripDurationSeconds = duration
+        )
+    }
+
+    override suspend fun saveTripDataAsync(tripData: TripData) = withContext(ioDispatcher) {
+        prefs.edit()
+            .putFloat("trip_distance_km", tripData.distanceKm)
+            .putFloat("trip_fuel_liters", tripData.fuelConsumedLiters)
+            .putFloat("trip_avg_cons", tripData.averageConsumptionKmPerL)
+            .putFloat("trip_avg_speed", tripData.averageSpeedKmH)
+            .putInt("trip_eco_score", tripData.ecoScore)
+            .putLong("trip_duration_sec", tripData.tripDurationSeconds)
+            .apply()
     }
 }

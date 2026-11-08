@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -45,7 +45,8 @@ fun MaintenanceDialog(
     items: List<MaintenanceItem>,
     parkedLocation: ParkedLocation?,
     onResetItem: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onAdjustOdometer: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -78,13 +79,51 @@ fun MaintenanceDialog(
                         )
                     }
 
-                    Text(
-                        text = "ODÔMETRO: ${odometerKm} km",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = Color(0xFF00E5FF)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "−100",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF00E5FF),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0x2200E5FF))
+                                .clickable { onAdjustOdometer(-100) }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                        Text(
+                            text = "ODÔMETRO: ${odometerKm} km",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            color = Color(0xFF00E5FF)
+                        )
+                        Text(
+                            text = "+100",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF00E5FF),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0x2200E5FF))
+                                .clickable { onAdjustOdometer(100) }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                        Text(
+                            text = "+1k",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF00E5FF),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0x2200E5FF))
+                                .clickable { onAdjustOdometer(1000) }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -210,7 +249,9 @@ private fun MaintenanceRow(item: MaintenanceItem, onReset: () -> Unit) {
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF00E5FF),
                         modifier = Modifier
-                            .background(Color(0x2200E5FF), RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0x2200E5FF))
+                            .clickable { onReset() }
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }

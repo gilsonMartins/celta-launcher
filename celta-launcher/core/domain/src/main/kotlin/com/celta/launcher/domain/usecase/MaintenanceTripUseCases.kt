@@ -18,3 +18,23 @@ class ResetMaintenanceItemUseCase(private val repository: MaintenanceRepository)
 class ResetTripUseCase(private val tripCalculator: TripCalculator) {
     operator fun invoke() = tripCalculator.resetTrip()
 }
+
+class UpdateFuelPriceUseCase(
+    private val repository: MaintenanceRepository,
+    private val tripCalculator: TripCalculator
+) {
+    suspend operator fun invoke(newPricePerLiter: Float): Float {
+        val clamped = newPricePerLiter.coerceIn(1.0f, 25.0f)
+        repository.updateFuelPriceAsync(clamped)
+        tripCalculator.recalculateCost()
+        return repository.fuelPricePerLiter
+    }
+}
+
+class UpdateOdometerUseCase(private val repository: MaintenanceRepository) {
+    suspend operator fun invoke(newOdometerKm: Int): List<MaintenanceItem> {
+        val clamped = newOdometerKm.coerceIn(0, 999_999)
+        repository.updateOdometerAsync(clamped)
+        return repository.getMaintenanceItems()
+    }
+}
