@@ -59,6 +59,12 @@ fun MainScreen(
     val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val safeDriving = SafeDrivingPolicy.isActive(uiState.telemetry)
+    LaunchedEffect(safeDriving) {
+        if (safeDriving) {
+            viewModel.closeVoiceDialog()
+            viewModel.dismissVoiceVisualFeedback()
+        }
+    }
     // 1. Diálogos Interativos (Modais)
     if (uiState.showDtcDialog) {
         DtcScannerDialog(

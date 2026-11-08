@@ -141,6 +141,38 @@ class JarvisCommandRouterTest {
         }
 
     @Test
+    fun `comandos revisados abrem os destinos existentes e garagem deixa de ser reconhecida`() =
+        runTest(testDispatcher) {
+            assertTrue(router.processCommand("abrir veículo"))
+            verify(exactly = 1) { actionListener.onSelectTab(AppScreenTab.GARAGE_3D) }
+
+            assertTrue(router.processCommand("abrir diagnóstico"))
+            verify(exactly = 1) { actionListener.onSelectTab(AppScreenTab.DIAGNOSTICS) }
+
+            assertTrue(router.processCommand("mostrar falhas"))
+            verify(exactly = 1) { actionListener.onOpenDtcDialog() }
+
+            assertTrue(router.processCommand("abrir viagem"))
+            verify(exactly = 1) { actionListener.onOpenTripDialog() }
+
+            assertTrue(router.processCommand("abrir manutenção"))
+            verify(exactly = 1) { actionListener.onOpenMaintenanceDialog() }
+
+            assertTrue(router.processCommand("abrir música"))
+            verify(exactly = 1) { musicPlayer.playCurrentOrFirst() }
+
+            assertTrue(router.processCommand("abrir Waze"))
+            assertFalse(router.processCommand("abrir garagem"))
+        }
+
+    @Test
+    fun `reativar voz tira Jarvis do modo silencioso`() {
+        assertTrue(router.processCommand("reativar voz"))
+        verify(exactly = 1) { audioAlertManager.setJarvisMuted(false) }
+        verify(exactly = 1) { audioAlertManager.speak("Modo de voz do Jarvis reativado, senhor.") }
+    }
+
+    @Test
     fun `fluxo de confirmacao em duas etapas executa onClearFaults ao confirmar com sim`() =
         runTest(testDispatcher) {
             // Arrange & Act & Assert

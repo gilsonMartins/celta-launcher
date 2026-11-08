@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.BatteryStd
@@ -65,19 +64,14 @@ fun JarvisVoiceDialog(
     onDismiss: () -> Unit
 ) {
     val quickCommands = listOf(
-        QuickVoiceCommand("Girar carro 360", "girar carro", Icons.AutoMirrored.Rounded.RotateRight),
-        QuickVoiceCommand("Garagem 3D", "abrir garagem", Icons.Rounded.Build),
-        QuickVoiceCommand("Painel principal", "abrir cluster", Icons.Rounded.Home),
-        QuickVoiceCommand("Temperatura", "temperatura", Icons.Rounded.Thermostat),
-        QuickVoiceCommand("Bateria", "bateria", Icons.Rounded.BatteryStd),
-        QuickVoiceCommand("Combustível", "combustivel", Icons.Rounded.LocalGasStation),
-        QuickVoiceCommand("Status geral", "status geral", Icons.Rounded.Assessment),
+        QuickVoiceCommand("Abrir veículo", "abrir veículo", Icons.Rounded.Home),
+        QuickVoiceCommand("Diagnóstico", "abrir diagnóstico", Icons.Rounded.Build),
+        QuickVoiceCommand("Mostrar falhas", "mostrar falhas", Icons.Rounded.DeleteSweep),
+        QuickVoiceCommand("Abrir viagem", "abrir viagem", Icons.Rounded.Assessment),
+        QuickVoiceCommand("Manutenção", "abrir manutenção", Icons.Rounded.Build),
+        QuickVoiceCommand("Abrir música", "abrir música", Icons.Rounded.MusicNote),
         QuickVoiceCommand("Abrir Waze", "abrir waze", Icons.Rounded.Navigation),
-        QuickVoiceCommand("Tocar música", "tocar musica", Icons.Rounded.MusicNote),
-        QuickVoiceCommand("Pausar mídia", "pausar", Icons.Rounded.PauseCircle),
-        QuickVoiceCommand("Aumentar volume", "aumentar volume", Icons.AutoMirrored.Rounded.VolumeUp),
-        QuickVoiceCommand("Limpar falhas", "limpar falhas", Icons.Rounded.DeleteSweep),
-        QuickVoiceCommand("Zerar viagem", "zerar viagem", Icons.Rounded.RestartAlt)
+        QuickVoiceCommand("Reativar Jarvis", "reativar voz", Icons.AutoMirrored.Rounded.VolumeUp)
     )
 
     val stateColor = when (voiceState) {
