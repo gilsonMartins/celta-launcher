@@ -6,8 +6,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -20,6 +29,7 @@ import com.celta.launcher.ui.dialogs.JarvisVoiceDialog
 import com.celta.launcher.ui.dialogs.MaintenanceDialog
 import com.celta.launcher.ui.dialogs.TripEconomyDialog
 import org.koin.androidx.compose.koinViewModel
+import android.widget.Toast
 
 /** Estado de UI imutável do diálogo de manutenção (Regra 03, Art. I.1). */
 @Immutable
@@ -48,6 +58,11 @@ fun MainScreen(
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val safeDriving = uiState.telemetry.hasFreshReading() && (uiState.telemetry.speed ?: 0f) >= 10f
+    LaunchedEffect(safeDriving) {
+        if (safeDriving && uiState.activeTab != AppScreenTab.CLUSTER) viewModel.selectTab(AppScreenTab.CLUSTER)
+    }
 
     // 1. Diálogos Interativos (Modais)
     if (uiState.showDtcDialog) {
@@ -92,9 +107,16 @@ fun MainScreen(
         telemetry = uiState.telemetry,
         sourceMode = uiState.sourceMode,
         activeTab = uiState.activeTab,
-        onSelectTab = { viewModel.selectTab(it) },
+        onSelectTab = { tab ->
+            if (safeDriving && tab != AppScreenTab.CLUSTER) {
+                Toast.makeText(context, "Modo seguro: tela detalhada indisponível em movimento", Toast.LENGTH_SHORT).show()
+            } else viewModel.selectTab(tab)
+        },
         onToggleMode = { viewModel.toggleSourceMode() },
-        onOpenVoice = { viewModel.openVoiceAssistant() },
+        onOpenVoice = {
+            if (safeDriving) Toast.makeText(context, "Modo seguro: Jarvis visual indisponível em movimento", Toast.LENGTH_SHORT).show()
+            else viewModel.openVoiceAssistant()
+        },
         onOpenTrip = { viewModel.openTripDialog() },
         onOpenMaintenance = { viewModel.openMaintenanceDialog() },
         musicState = musicUiState,
@@ -102,6 +124,7 @@ fun MainScreen(
         onPreviousTrack = { viewModel.previousTrack() },
         onNextTrack = { viewModel.nextTrack() },
         onRefreshMusic = { viewModel.refreshMusic() },
+        onBlockedAction = { Toast.makeText(context, "Modo seguro: ação bloqueada em movimento", Toast.LENGTH_SHORT).show() },
         modifier = modifier,
         overlay = {
             JarvisVoiceActiveHud(
