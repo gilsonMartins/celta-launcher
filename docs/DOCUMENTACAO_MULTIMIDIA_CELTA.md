@@ -46,7 +46,7 @@ flowchart TD
             end
 
             subgraph AudioAssist ["Assistente de Voz Offline 'Jarvis'"]
-                Mic["Microfone da Central"] --> VoskEngine["Vosk STT pt-BR (~60MB RAM)\nvosk-model-small-pt-0.3"]
+                Mic["Microfone da Central"] --> VoskEngine["Motor STT offline com modelo embarcado"]
                 VoskEngine --> Router["JarvisCommandRouter.kt\n(Gramática Veicular < 2% CPU)"]
                 Router --> VoiceUI["HUD Visual & Modal Tátil\n(JarvisVoiceDialog.kt)"]
                 Router --> TTS["Piper TTS / Android TTS\n(Com supressão de eco)"]
@@ -186,7 +186,7 @@ sequenceDiagram
     autonumber
     actor Motorista
     participant UI as Botão / HUD Jarvis
-    participant STT as Vosk STT (Offline)
+    participant STT as Motor STT offline
     participant Router as JarvisCommandRouter
     participant Car as Atuadores / Telemetria
     participant TTS as AudioAlertManager (TTS)
@@ -202,7 +202,7 @@ sequenceDiagram
 ```
 
 ### Componentes de Voz:
-- **Modelo Acústico:** Vosk pt-BR compacto ([`vosk-model-small-pt-0.3`](file:///C:/Users/samar/Documents/antigravity/cool-franklin/tools/vosk-model-small-pt-0.3.zip) ~45MB) integrado em assets.
+- **Reconhecimento:** motor STT offline com modelo embarcado em `assets/model-pt`; a versão e a origem exatas devem ser confirmadas no artefato instalado antes de serem documentadas.
 - **[`JarvisVoiceManager.kt`](file:///C:/Users/samar/Documents/antigravity/cool-franklin/celta-launcher/app/src/main/kotlin/com/celta/launcher/audio/JarvisVoiceManager.kt):** Gerencia a sessão de escuta, limites de volume e estados (Ouvindo, Processando, Falando).
 - **[`JarvisCommandRouter.kt`](file:///C:/Users/samar/Documents/antigravity/cool-franklin/celta-launcher/app/src/main/kotlin/com/celta/launcher/audio/JarvisCommandRouter.kt):** Mapeia frases faladas para ações sem uso de LLM pesado (< 5 ms de processamento):
   - **Telemetria:** *"Qual a temperatura do motor?"*, *"Como está a bateria?"*, *"Velocidade atual"*, *"Qual o consumo?"*.
@@ -264,7 +264,7 @@ C:\Users\samar\Documents\antigravity\cool-franklin
 ├── tools/
 │   ├── jarvis-voice/                   # Scripts de voz, áudios e modelo Vosk pt-BR
 │   ├── Amagine3D/                      # Engine e estúdio de prototipagem 3D
-│   └── vosk-model-small-pt-0.3.zip     # Pacote de IA acústica offline em português
+│   └── model-pt/                       # Modelo de IA acústica offline embarcado
 ├── neoncar3d-studio/                   # Projeto visual 3D do Celta
 ├── otimizar_adak.ps1                   # Script para liberar RAM e acelerar a central
 ├── restaurar_adak.ps1                  # Script para restaurar padrões de fábrica

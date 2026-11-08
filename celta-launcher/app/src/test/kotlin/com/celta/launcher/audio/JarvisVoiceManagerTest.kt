@@ -70,7 +70,7 @@ class JarvisVoiceManagerTest {
         }
         speechEvents = MutableSharedFlow()
         speechSource = mockk(relaxed = true) {
-            every { recognitionEvents(any(), any(), any()) } returns speechEvents
+            every { recognitionEvents(any(), any(), any(), any()) } returns speechEvents
         }
     }
 

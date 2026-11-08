@@ -51,6 +51,11 @@ class JarvisVoiceManager(
     private val speechSource: SpeechRecognitionSource = VoskSpeechDataSource(context)
 ) : RecognitionListener {
 
+    private companion object {
+        const val POST_PLAYBACK_GUARD_MS = 180L
+        const val COMMAND_WINDOW_MS = 10_000L
+    }
+
     private val TAG = "JarvisVoiceManager"
 
     private val _assistantState = MutableStateFlow(VoiceAssistantState.UNINITIALIZED)
@@ -58,6 +63,10 @@ class JarvisVoiceManager(
 
     private val _lastRecognizedText = MutableStateFlow("")
     val lastRecognizedText: StateFlow<String> = _lastRecognizedText.asStateFlow()
+    private val _lastRawHypothesis = MutableStateFlow("")
+    val lastRawHypothesis: StateFlow<String> = _lastRawHypothesis.asStateFlow()
+    private val _lastRecognitionDiagnostic = MutableStateFlow("idle")
+    val lastRecognitionDiagnostic: StateFlow<String> = _lastRecognitionDiagnostic.asStateFlow()
 
     private val _commandHistory = MutableStateFlow<List<String>>(emptyList())
     /** Últimos comandos efetivamente encaminhados ao roteador, limitados para diagnóstico. */
@@ -130,8 +139,8 @@ class JarvisVoiceManager(
             }
 
             override fun onPlaybackFinished() {
-                // Buffer de 500ms pós-fala para garantir que o microfone não capte o final da reverberação
-                silenceUntilTimestamp = System.currentTimeMillis() + 500L
+                // Mantém margem curta para dissipar a reverberação sem perder a fala inicial.
+                silenceUntilTimestamp = System.currentTimeMillis() + POST_PLAYBACK_GUARD_MS
                 scope.launch {
                     if (!stopped) {
                         _assistantState.value = VoiceAssistantState.LISTENING
@@ -236,7 +245,11 @@ class JarvisVoiceManager(
         _assistantState.value = VoiceAssistantState.LISTENING
         recognitionJob = scope.launch {
             try {
-                speechSource.recognitionEvents(currentModel, microphonePreference = _microphonePreference.value).collect { event ->
+                speechSource.recognitionEvents(
+                    model = currentModel,
+                    microphonePreference = _microphonePreference.value,
+                    grammar = grammarJson
+                ).collect { event ->
                     when (event) {
                         VoskSpeechEvent.ListeningStarted -> {
                             _assistantState.value = VoiceAssistantState.LISTENING
@@ -279,8 +292,10 @@ class JarvisVoiceManager(
     fun activateListeningForCommand(withVoicePrompt: Boolean = false) {
         autoDismissJob?.cancel()
         isAwaitingCommand = true
-        commandWindowExpiry = System.currentTimeMillis() + 8000L
+        commandWindowExpiry = System.currentTimeMillis() + COMMAND_WINDOW_MS
         _lastRecognizedText.value = ""
+        _lastRawHypothesis.value = ""
+        _lastRecognitionDiagnostic.value = "listening"
         _showVisualFeedback.value = true
 
         // Reduz o volume da música no rádio/Spotify para o microfone escutar nitidamente
@@ -295,7 +310,7 @@ class JarvisVoiceManager(
         }
 
         // Agenda fechamento automático caso o usuário não fale nada
-        scheduleAutoDismiss(8000L)
+        scheduleAutoDismiss(COMMAND_WINDOW_MS)
     }
 
     fun openVisualAssistant() {
@@ -315,18 +330,23 @@ class JarvisVoiceManager(
     override fun onPartialResult(hypothesis: String?) {
         // Bloqueia qualquer processamento se o Jarvis estiver falando
         if (audioAlertManager.isSpeaking || System.currentTimeMillis() < silenceUntilTimestamp) {
+            _lastRecognitionDiagnostic.value = "post_playback_guard"
             return
         }
 
         hypothesis?.let {
+            _lastRawHypothesis.value = it
             val text = parseJsonText(it, "partial").lowercase().trim()
-            if (text.isNotBlank() && text != "[unk]") {
+            if (text.isNotBlank()) {
+                _lastRecognitionDiagnostic.value = if ("[unk]" in text) "recognized_with_unknown" else "recognized_partial"
                 // A interface só acompanha fala após ativação explícita.
                 if (isAwaitingCommand && System.currentTimeMillis() <= commandWindowExpiry) {
                     _lastRecognizedText.value = text
                     _showVisualFeedback.value = true
+                    commandWindowExpiry = System.currentTimeMillis() + COMMAND_WINDOW_MS
+                    scheduleAutoDismiss(COMMAND_WINDOW_MS)
                 }
-            }
+            } else _lastRecognitionDiagnostic.value = "empty_partial"
         }
     }
 
@@ -336,10 +356,13 @@ class JarvisVoiceManager(
         }
 
         hypothesis?.let {
+            _lastRawHypothesis.value = it
             val text = parseJsonText(it, "text")
             if (text.isNotBlank()) {
+                _lastRecognitionDiagnostic.value = if ("[unk]" in text) "recognized_with_unknown" else "recognized"
+                Log.d(TAG, "Resultado STT: $text")
                 handleRecognizedUtterance(text)
-            }
+            } else _lastRecognitionDiagnostic.value = "empty_result"
         }
     }
 
@@ -349,10 +372,13 @@ class JarvisVoiceManager(
         }
 
         hypothesis?.let {
+            _lastRawHypothesis.value = it
             val text = parseJsonText(it, "text")
             if (text.isNotBlank()) {
+                _lastRecognitionDiagnostic.value = if ("[unk]" in text) "recognized_with_unknown" else "recognized_final"
+                Log.d(TAG, "Resultado final STT: $text")
                 handleRecognizedUtterance(text)
-            }
+            } else _lastRecognitionDiagnostic.value = "empty_final_result"
         }
     }
 
@@ -485,7 +511,7 @@ class JarvisVoiceManager(
     fun simulateVoiceCommand(commandText: String) {
         Log.i(TAG, "Simulação de comando de voz: $commandText")
         isAwaitingCommand = true
-        commandWindowExpiry = System.currentTimeMillis() + 8000L
+        commandWindowExpiry = System.currentTimeMillis() + COMMAND_WINDOW_MS
         handleRecognizedUtterance(commandText)
     }
 }
