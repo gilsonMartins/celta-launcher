@@ -67,6 +67,10 @@ class JarvisVoiceManager(
     val lastRawHypothesis: StateFlow<String> = _lastRawHypothesis.asStateFlow()
     private val _lastRecognitionDiagnostic = MutableStateFlow("idle")
     val lastRecognitionDiagnostic: StateFlow<String> = _lastRecognitionDiagnostic.asStateFlow()
+    private val _lastAudioMetrics = MutableStateFlow<VoskSpeechEvent.AudioMetrics?>(null)
+    val lastAudioMetrics: StateFlow<VoskSpeechEvent.AudioMetrics?> = _lastAudioMetrics.asStateFlow()
+    private val _firstAudioAfterPlaybackLatencyMs = MutableStateFlow<Long?>(null)
+    val firstAudioAfterPlaybackLatencyMs: StateFlow<Long?> = _firstAudioAfterPlaybackLatencyMs.asStateFlow()
 
     private val _commandHistory = MutableStateFlow<List<String>>(emptyList())
     /** Últimos comandos efetivamente encaminhados ao roteador, limitados para diagnóstico. */
@@ -83,12 +87,24 @@ class JarvisVoiceManager(
     private val micSettings = context.getSharedPreferences("jarvis_microphone", Context.MODE_PRIVATE)
     private val _microphonePreference = MutableStateFlow(micSettings.getInt("input", 0).coerceIn(0, 2))
     val microphonePreference: StateFlow<Int> = _microphonePreference.asStateFlow()
+    private val _grammarEnabled = MutableStateFlow(micSettings.getBoolean("grammar_enabled", true))
+    val grammarEnabled: StateFlow<Boolean> = _grammarEnabled.asStateFlow()
 
     fun selectMicrophone(preference: Int) {
         val selected = preference.coerceIn(0, 2)
         if (selected == _microphonePreference.value) return
         _microphonePreference.value = selected
         scope.launch(ioDispatcher) { micSettings.edit().putInt("input", selected).apply() }
+        recognitionJob?.cancel()
+        recognitionJob = null
+        startListening()
+    }
+
+    /** Alterna a gramática restrita para comparação controlada do reconhecedor Vosk. */
+    fun setGrammarEnabled(enabled: Boolean) {
+        if (enabled == _grammarEnabled.value) return
+        _grammarEnabled.value = enabled
+        scope.launch(ioDispatcher) { micSettings.edit().putBoolean("grammar_enabled", enabled).apply() }
         recognitionJob?.cancel()
         recognitionJob = null
         startListening()
@@ -111,6 +127,7 @@ class JarvisVoiceManager(
     // Carimbo temporal para bloquear eco residual de alto-falantes
     @Volatile
     private var silenceUntilTimestamp = 0L
+    @Volatile private var playbackFinishedAtMs: Long? = null
 
     private fun scheduleAutoDismiss(delayMs: Long) {
         autoDismissJob?.cancel()
@@ -141,6 +158,7 @@ class JarvisVoiceManager(
             override fun onPlaybackFinished() {
                 // Mantém margem curta para dissipar a reverberação sem perder a fala inicial.
                 silenceUntilTimestamp = System.currentTimeMillis() + POST_PLAYBACK_GUARD_MS
+                playbackFinishedAtMs = android.os.SystemClock.elapsedRealtime()
                 scope.launch {
                     if (!stopped) {
                         _assistantState.value = VoiceAssistantState.LISTENING
@@ -249,12 +267,20 @@ class JarvisVoiceManager(
                 speechSource.recognitionEvents(
                     model = currentModel,
                     microphonePreference = _microphonePreference.value,
-                    grammar = grammarJson
+                    grammar = grammarJson.takeIf { _grammarEnabled.value }
                 ).collect { event ->
                     when (event) {
                         VoskSpeechEvent.ListeningStarted -> {
                             _assistantState.value = VoiceAssistantState.LISTENING
                             Log.i(TAG, "Jarvis escuta em background ativa!")
+                        }
+                        is VoskSpeechEvent.AudioMetrics -> {
+                            _lastAudioMetrics.value = event
+                            val finishedAt = playbackFinishedAtMs
+                            if (finishedAt != null && event.elapsedRealtimeMs >= finishedAt) {
+                                _firstAudioAfterPlaybackLatencyMs.value = event.elapsedRealtimeMs - finishedAt
+                                playbackFinishedAtMs = null
+                            }
                         }
                         is VoskSpeechEvent.Partial -> onPartialResult(event.hypothesisJson)
                         is VoskSpeechEvent.Result -> onResult(event.hypothesisJson)

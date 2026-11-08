@@ -136,6 +136,8 @@ fun MainScreen(
                 onDismiss = { viewModel.dismissVoiceVisualFeedback() },
                 microphonePreference = uiState.microphonePreference,
                 onSelectMicrophone = { viewModel.selectMicrophone(it) },
+                grammarEnabled = uiState.grammarEnabled,
+                onSetGrammarEnabled = { viewModel.setVoiceGrammarEnabled(it) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 176.dp)
             )
         }

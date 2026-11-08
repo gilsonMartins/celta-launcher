@@ -79,6 +79,8 @@ fun JarvisVoiceActiveHud(
     onDismiss: () -> Unit,
     microphonePreference: Int,
     onSelectMicrophone: (Int) -> Unit,
+    grammarEnabled: Boolean,
+    onSetGrammarEnabled: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
@@ -277,7 +279,7 @@ fun JarvisVoiceActiveHud(
 
                 Spacer(modifier = Modifier.height(AutomotiveSpacing.sm))
 
-                // Seleção de Microfone Viva-Voz (alvos de toque amplos)
+                // Seleção de Microfone Viva-Voz e Controle de Gramática (alvos de toque amplos)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -293,8 +295,8 @@ fun JarvisVoiceActiveHud(
                                 .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
                                 .background(if (isSelected) AutomotiveColors.CyanAccent.copy(alpha = 0.2f) else AutomotiveColors.SurfaceVariant)
                                 .border(1.dp, if (isSelected) AutomotiveColors.CyanAccent else AutomotiveColors.CardBorder, RoundedCornerShape(AutomotiveSpacing.radiusSmall))
-                                .clickable { onSelectMicrophone(index) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .clickable { onSelectMicrophone(index) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = "Mic: $label${if (isSelected) " ✓" else ""}",
@@ -302,6 +304,28 @@ fun JarvisVoiceActiveHud(
                                 color = if (isSelected) AutomotiveColors.CyanAccent else AutomotiveColors.TextSecondary
                             )
                         }
+                    }
+
+                    // Seletor de Gramática: restrita vs livre
+                    val isGrammarRestricted = grammarEnabled
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 36.dp)
+                            .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                            .background(if (isGrammarRestricted) AutomotiveColors.CyanAccent.copy(alpha = 0.2f) else AutomotiveColors.Warning.copy(alpha = 0.15f))
+                            .border(
+                                1.dp,
+                                if (isGrammarRestricted) AutomotiveColors.CyanAccent else AutomotiveColors.Warning,
+                                RoundedCornerShape(AutomotiveSpacing.radiusSmall)
+                            )
+                            .clickable { onSetGrammarEnabled(!grammarEnabled) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "Gramática: ${if (grammarEnabled) "Restrita ✓" else "Livre"}",
+                            style = AutomotiveTypography.LabelSmall,
+                            color = if (isGrammarRestricted) AutomotiveColors.CyanAccent else AutomotiveColors.Warning
+                        )
                     }
                 }
 

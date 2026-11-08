@@ -32,3 +32,18 @@ Medir a cadeia completa — microfone, captura, transcrição e roteamento — a
 - entrada selecionada, duração, resultado bruto e motivo de descarte.
 
 As mesmas frases devem ser repetidas com a voz real no veículo, incluindo motor ligado, ventilação, música baixa e janela aberta.
+
+## Próximos passos
+
+- [ ] Executar testes A/B no dispositivo real entre gramática restrita e modo livre.
+- [ ] Medir taxa de acerto, latência até o primeiro áudio, latência até o texto e falsos reconhecimentos.
+- [ ] Validar RMS, pico, rota de entrada e estabilidade da captura com microfone interno e Bluetooth.
+- [ ] Testar desconexão, reconexão e troca de rota do microfone durante o uso.
+- [ ] Calibrar limiar de silêncio e margem de início/fim da fala para evitar cortes.
+- [ ] Validar reinicialização automática após erro do `AudioRecord` ou do Vosk.
+- [ ] Implementar coleta/exportação local das métricas para comparar sessões offline.
+- [ ] Integrar e medir o protótipo Whisper.cpp com modelo `tiny` quantizado.
+- [ ] Integrar e medir o protótipo Sherpa-ONNX com modelo de streaming em português.
+- [ ] Executar a suíte completa de testes e o teste de estabilidade por 30 minutos.
+- [ ] Escolher o modo padrão e o motor definitivo com base nos dados coletados.
+- [ ] Abrir o PR da branch para `develop` após a validação no dispositivo.

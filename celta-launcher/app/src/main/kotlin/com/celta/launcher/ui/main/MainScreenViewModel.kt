@@ -168,6 +168,7 @@ class MainScreenViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.showVisualFeedback.value)
 
     private val _microphonePreference = MutableStateFlow(voiceManager.microphonePreference.value)
+    private val _grammarEnabled = MutableStateFlow(voiceManager.grammarEnabled.value)
     private var voiceStartInFlight = false
 
     init {
@@ -185,6 +186,9 @@ class MainScreenViewModel(
 
         voiceManager.microphonePreference
             .onEach { _microphonePreference.value = it }
+            .launchIn(viewModelScope)
+        voiceManager.grammarEnabled
+            .onEach { _grammarEnabled.value = it }
             .launchIn(viewModelScope)
 
         // Persistência com debounce: sliders da garagem 3D e trip data emitem muitas vezes/s (Regra 04, Art. II)
@@ -288,13 +292,14 @@ class MainScreenViewModel(
                 )
             }
         },
-        combine(_headlightsOn, _hazardOn, _turntableOn, _microphonePreference) { head, haz, turn, mic ->
+        combine(_headlightsOn, _hazardOn, _turntableOn, _microphonePreference, _grammarEnabled) { head, haz, turn, mic, grammar ->
             { base: LauncherUiState ->
                 base.copy(
                     headlightsOn = head,
                     hazardOn = haz,
                     turntableOn = turn,
-                    microphonePreference = mic
+                    microphonePreference = mic,
+                    grammarEnabled = grammar
                 )
             }
         }
@@ -329,7 +334,8 @@ class MainScreenViewModel(
             headlightsOn = _headlightsOn.value,
             hazardOn = _hazardOn.value,
             turntableOn = _turntableOn.value,
-            microphonePreference = _microphonePreference.value
+            microphonePreference = _microphonePreference.value,
+            grammarEnabled = _grammarEnabled.value
         )
     )
 
@@ -470,6 +476,11 @@ class MainScreenViewModel(
     fun selectMicrophone(preference: Int) {
         voiceManager.selectMicrophone(preference)
         _microphonePreference.value = voiceManager.microphonePreference.value
+    }
+
+    fun setVoiceGrammarEnabled(enabled: Boolean) {
+        voiceManager.setGrammarEnabled(enabled)
+        _grammarEnabled.value = voiceManager.grammarEnabled.value
     }
 
     fun retryVoiceIfPermissionRequired() {

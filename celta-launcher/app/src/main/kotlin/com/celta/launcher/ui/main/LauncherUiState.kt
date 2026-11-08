@@ -49,5 +49,6 @@ data class LauncherUiState(
     val headlightsOn: Boolean = true,
     val hazardOn: Boolean = false,
     val turntableOn: Boolean = true,
-    val microphonePreference: Int = 0
+    val microphonePreference: Int = 0,
+    val grammarEnabled: Boolean = true
 )
