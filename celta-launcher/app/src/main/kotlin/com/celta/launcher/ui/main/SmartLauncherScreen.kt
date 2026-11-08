@@ -39,6 +39,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.celta.launcher.R
 import com.celta.launcher.domain.TelemetrySourceMode
 import com.celta.launcher.model.VehicleTelemetry
+import com.celta.launcher.domain.SafeDrivingPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -47,7 +48,6 @@ private val Mint = Color(0xFF78EDBD)
 private val Graphite = Color(0xFF171C21)
 private val Panel = Color(0xFF252D34)
 private val Muted = Color(0xFFB9C1C8)
-private const val SafeDrivingSpeedKmh = 10f
 
 @Composable
 private fun LocalMusicPanel(
@@ -105,7 +105,7 @@ fun SmartLauncherShell(
     val context = LocalContext.current
     var showApps by remember { mutableStateOf(false) }
     val demo = sourceMode == TelemetrySourceMode.MOCK_DEMO
-    val safeDriving = telemetry.hasFreshReading() && (telemetry.speed ?: 0f) >= SafeDrivingSpeedKmh
+    val safeDriving = SafeDrivingPolicy.isActive(telemetry)
     BackHandler(enabled = activeTab != AppScreenTab.CLUSTER && !showApps) {
         onSelectTab(AppScreenTab.CLUSTER)
     }
@@ -162,7 +162,7 @@ fun SmartLauncherShell(
                 ) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xFFFFD58F), modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("MODO SEGURO · ações detalhadas bloqueadas acima de ${SafeDrivingSpeedKmh.toInt()} km/h", color = Color(0xFFFFE5B5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("MODO SEGURO · ações detalhadas bloqueadas acima de ${SafeDrivingPolicy.ACTIVATION_SPEED_KMH.toInt()} km/h", color = Color(0xFFFFE5B5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (narrow) {

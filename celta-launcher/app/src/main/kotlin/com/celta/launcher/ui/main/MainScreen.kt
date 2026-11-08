@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.celta.launcher.ui.components.JarvisVoiceActiveHud
+import com.celta.launcher.domain.SafeDrivingPolicy
 import com.celta.launcher.ui.dialogs.DtcScannerDialog
 import com.celta.launcher.ui.dialogs.JarvisVoiceDialog
 import com.celta.launcher.ui.dialogs.MaintenanceDialog
@@ -55,7 +56,7 @@ fun MainScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val safeDriving = uiState.telemetry.hasFreshReading() && (uiState.telemetry.speed ?: 0f) >= 10f
+    val safeDriving = SafeDrivingPolicy.isActive(uiState.telemetry)
     LaunchedEffect(safeDriving) {
         if (safeDriving && uiState.activeTab != AppScreenTab.CLUSTER) viewModel.selectTab(AppScreenTab.CLUSTER)
     }
