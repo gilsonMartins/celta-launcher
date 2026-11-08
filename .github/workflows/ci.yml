@@ -19,14 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       # Mesmo script usado pelos hooks locais (paridade local/CI)
       - run: bash scripts/ci-local.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: reports
@@ -34,7 +34,7 @@ jobs:
             celta-launcher/**/build/reports
             celta-launcher/**/build/test-results
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app-debug
           path: celta-launcher/app/build/outputs/apk/debug/*.apk
