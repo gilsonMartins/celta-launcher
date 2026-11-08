@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, Lint & Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: celta-launcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Permissão do wrapper
+        run: chmod +x gradlew
+      - name: Lint
+        run: ./gradlew lintDebug
+      - name: Testes unitários
+        run: ./gradlew testDebugUnitTest
+      - name: Build debug
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: |
+            celta-launcher/app/build/reports
+            celta-launcher/app/build/test-results
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: celta-launcher/app/build/outputs/apk/debug/*.apk
+
+  pr-hygiene:
+    name: Revisão automática (higiene do PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Título segue Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! echo "$TITLE" | grep -Eq '^(feat|fix|docs|chore|refactor|perf|test|ci|build)(\([a-z0-9-]+\))?!?: .+'; then
+            echo "::error::Título do PR deve seguir Conventional Commits (ex.: 'feat: adiciona tela de DTC')"
+            exit 1
+          fi
+      - name: Bloqueia arquivos indevidos (APK, keystore, segredos, binários pesados)
+        run: |
+          bad=$(git diff --name-only --diff-filter=A origin/${{ github.base_ref }}...HEAD | grep -Ei '\.(apk|aab|jks|keystore|onnx|zip)$|local\.properties|\.env$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Arquivos não permitidos no PR:"; echo "$bad"; exit 1
+          fi
+      - name: Imagens fora de docs/screenshots
+        run: |
+          bad=$(git diff --name-only --diff-filter=A origin/${{ github.base_ref }}...HEAD | grep -Ei '\.(png|jpe?g|gif)$' | grep -v -E '^(docs/screenshots/|celta-launcher/app/src/)' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Imagens devem ficar em docs/screenshots/vN/:"; echo "$bad"; exit 1
+          fi
