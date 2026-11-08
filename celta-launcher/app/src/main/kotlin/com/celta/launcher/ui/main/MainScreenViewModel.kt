@@ -30,6 +30,7 @@ import com.celta.launcher.model.DtcDatabase
 import com.celta.launcher.model.DtcFault
 import com.celta.launcher.model.VehicleTelemetry
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -137,10 +138,10 @@ class MainScreenViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.showVisualFeedback.value)
 
     private val _microphonePreference = MutableStateFlow(voiceManager.microphonePreference.value)
+    private var voiceStartInFlight = false
 
     init {
         commandRouter.actionListener = this
-        voiceManager.start()
 
         if (maintenanceManager.lastParkedLocation == null) {
             maintenanceManager.lastParkedLocation = ParkedLocation(-3.1190, -60.0217, System.currentTimeMillis() - 7200000L)
@@ -181,6 +182,17 @@ class MainScreenViewModel(
             }
             .flowOn(defaultDispatcher)
             .launchIn(viewModelScope)
+    }
+
+    /** Start Vosk after the first frame instead of during ViewModel construction. */
+    fun startVoiceAfterFirstFrame() {
+        if (voiceStartInFlight) return
+        voiceStartInFlight = true
+        viewModelScope.launch {
+            delay(250L)
+            voiceManager.start()
+            voiceStartInFlight = false
+        }
     }
 
     val uiState: StateFlow<LauncherUiState> = combine(
@@ -383,11 +395,7 @@ class MainScreenViewModel(
     }
 
     fun retryVoiceIfPermissionRequired() {
-        if (voiceState.value == VoiceAssistantState.PERMISSION_REQUIRED ||
-            voiceManager.assistantState.value == VoiceAssistantState.PERMISSION_REQUIRED
-        ) {
-            voiceManager.start()
-        }
+        startVoiceAfterFirstFrame()
     }
 
     fun toggleMusic() {

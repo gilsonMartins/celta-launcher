@@ -67,6 +67,7 @@ fun MainScreen(
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.startVoiceAfterFirstFrame()
                 viewModel.retryVoiceIfPermissionRequired()
             }
         }
@@ -138,7 +139,7 @@ fun MainScreen(
                 onDismiss = { viewModel.dismissVoiceVisualFeedback() },
                 microphonePreference = uiState.microphonePreference,
                 onSelectMicrophone = { viewModel.selectMicrophone(it) },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp)
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 176.dp)
             )
         }
     ) {
