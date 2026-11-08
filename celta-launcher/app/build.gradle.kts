@@ -108,6 +108,6 @@ dependencies {
   implementation(libs.usb.serial.android)
 
   // Vosk Offline Speech Recognition
-  implementation("com.alphacephei:vosk-android:0.3.47")
+  implementation("com.alphacephei:vosk-android:0.3.75")
   implementation("net.java.dev.jna:jna:5.13.0@aar")
 }
