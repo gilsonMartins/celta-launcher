@@ -40,6 +40,9 @@ fun DiagnosticsFuelScreen(
     onOpenMaintenance: () -> Unit,
     onTriggerOverheat: () -> Unit,
     onTriggerBadFuel: () -> Unit,
+    onTriggerStaleReading: () -> Unit = {},
+    onTriggerNoResponse: () -> Unit = {},
+    onExportDiagnostics: () -> Unit = {},
     onTestVoice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -74,6 +77,9 @@ fun DiagnosticsFuelScreen(
                     onOpenMaintenance = onOpenMaintenance,
                     onTriggerOverheat = onTriggerOverheat,
                     onTriggerBadFuel = onTriggerBadFuel,
+                    onTriggerStaleReading = onTriggerStaleReading,
+                    onTriggerNoResponse = onTriggerNoResponse,
+                    onExportDiagnostics = onExportDiagnostics,
                     onTestVoice = onTestVoice,
                     modifier = Modifier.weight(0.95f).fillMaxHeight()
                 )
@@ -103,6 +109,9 @@ fun DiagnosticsFuelScreen(
                     onOpenMaintenance = onOpenMaintenance,
                     onTriggerOverheat = onTriggerOverheat,
                     onTriggerBadFuel = onTriggerBadFuel,
+                    onTriggerStaleReading = onTriggerStaleReading,
+                    onTriggerNoResponse = onTriggerNoResponse,
+                    onExportDiagnostics = onExportDiagnostics,
                     onTestVoice = onTestVoice,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -287,6 +296,9 @@ private fun ToolsAndSimulationCard(
     onOpenMaintenance: () -> Unit,
     onTriggerOverheat: () -> Unit,
     onTriggerBadFuel: () -> Unit,
+    onTriggerStaleReading: () -> Unit = {},
+    onTriggerNoResponse: () -> Unit = {},
+    onExportDiagnostics: () -> Unit = {},
     onTestVoice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -349,6 +361,15 @@ private fun ToolsAndSimulationCard(
             SimTouchButton("🔥 98°C", AutomotiveColors.Red, Modifier.weight(1f), onTriggerOverheat)
             SimTouchButton("⛽ Gas. Ruim", AutomotiveColors.Amber, Modifier.weight(1f), onTriggerBadFuel)
             SimTouchButton("🔊 Jarvis", AutomotiveColors.Blue, Modifier.weight(1f), onTestVoice)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AutomotiveSpacing.xs)
+        ) {
+            SimTouchButton("🕒 Congelado", AutomotiveColors.Amber, Modifier.weight(1f), onTriggerStaleReading)
+            SimTouchButton("⚠️ Sem Resp.", AutomotiveColors.Red, Modifier.weight(1f), onTriggerNoResponse)
+            SimTouchButton("📋 Exportar", AutomotiveColors.Mint, Modifier.weight(1f), onExportDiagnostics)
         }
     }
 }
