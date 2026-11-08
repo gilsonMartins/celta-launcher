@@ -146,13 +146,13 @@ class MainScreenViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRecognizedText.value)
 
     val lastVoiceHypothesis: StateFlow<String> = voiceManager.lastRawHypothesis
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRawHypothesis.value)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     val voiceDiagnostic: StateFlow<String> = voiceManager.lastRecognitionDiagnostic
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRecognitionDiagnostic.value)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "idle")
 
     val voiceCommandHistory: StateFlow<List<String>> = voiceManager.commandHistory
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.commandHistory.value)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _maintenanceItems = MutableStateFlow(getMaintenanceItems())
     val maintenanceItems: StateFlow<List<MaintenanceItem>> = _maintenanceItems.asStateFlow()
@@ -320,9 +320,9 @@ class MainScreenViewModel(
             showVoiceDialog = _showVoiceDialog.value,
             voiceState = voiceManager.assistantState.value,
             lastVoiceText = voiceManager.lastRecognizedText.value,
-            lastVoiceHypothesis = voiceManager.lastRawHypothesis.value,
-            voiceDiagnostic = voiceManager.lastRecognitionDiagnostic.value,
-            voiceCommandHistory = voiceManager.commandHistory.value,
+            lastVoiceHypothesis = lastVoiceHypothesis.value,
+            voiceDiagnostic = voiceDiagnostic.value,
+            voiceCommandHistory = voiceCommandHistory.value,
             lastAssistantResponse = commandRouter.lastAssistantResponse.value,
             showVoiceVisualFeedback = voiceManager.showVisualFeedback.value,
             headlightsOn = _headlightsOn.value,
