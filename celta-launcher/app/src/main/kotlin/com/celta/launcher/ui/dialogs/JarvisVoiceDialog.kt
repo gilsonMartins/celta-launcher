@@ -17,13 +17,19 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,7 +39,7 @@ import com.celta.launcher.audio.VoiceAssistantState
 data class QuickVoiceCommand(
     val title: String,
     val commandText: String,
-    val icon: String
+    val icon: ImageVector
 )
 
 @Composable
@@ -44,19 +50,19 @@ fun JarvisVoiceDialog(
     onDismiss: () -> Unit
 ) {
     val quickCommands = listOf(
-        QuickVoiceCommand("Girar Carro 360", "girar carro", "🔄"),
-        QuickVoiceCommand("Garagem 3D", "abrir garagem", "🛠️"),
-        QuickVoiceCommand("Painel Cluster", "abrir cluster", "🏁"),
-        QuickVoiceCommand("Temperatura", "temperatura", "🌡️"),
-        QuickVoiceCommand("Bateria", "bateria", "🔋"),
-        QuickVoiceCommand("Combustível", "combustivel", "⛽"),
-        QuickVoiceCommand("Status Geral", "status geral", "📊"),
-        QuickVoiceCommand("Abrir Waze", "abrir waze", "🗺️"),
-        QuickVoiceCommand("Tocar Música", "tocar musica", "🎵"),
-        QuickVoiceCommand("Pausar Mídia", "pausar", "⏸️"),
-        QuickVoiceCommand("Aumentar Volume", "aumentar volume", "🔊"),
-        QuickVoiceCommand("Limpar Falhas", "limpar falhas", "🧹"),
-        QuickVoiceCommand("Zerar Viagem", "zerar viagem", "🔄")
+        QuickVoiceCommand("Girar carro 360", "girar carro", Icons.AutoMirrored.Rounded.RotateRight),
+        QuickVoiceCommand("Garagem 3D", "abrir garagem", Icons.Rounded.Build),
+        QuickVoiceCommand("Painel principal", "abrir cluster", Icons.Rounded.Home),
+        QuickVoiceCommand("Temperatura", "temperatura", Icons.Rounded.Thermostat),
+        QuickVoiceCommand("Bateria", "bateria", Icons.Rounded.BatteryStd),
+        QuickVoiceCommand("Combustível", "combustivel", Icons.Rounded.LocalGasStation),
+        QuickVoiceCommand("Status geral", "status geral", Icons.Rounded.Assessment),
+        QuickVoiceCommand("Abrir Waze", "abrir waze", Icons.Rounded.Navigation),
+        QuickVoiceCommand("Tocar música", "tocar musica", Icons.Rounded.MusicNote),
+        QuickVoiceCommand("Pausar mídia", "pausar", Icons.Rounded.PauseCircle),
+        QuickVoiceCommand("Aumentar volume", "aumentar volume", Icons.AutoMirrored.Rounded.VolumeUp),
+        QuickVoiceCommand("Limpar falhas", "limpar falhas", Icons.Rounded.DeleteSweep),
+        QuickVoiceCommand("Zerar viagem", "zerar viagem", Icons.Rounded.RestartAlt)
     )
 
     val stateColor = when (voiceState) {
@@ -73,7 +79,7 @@ fun JarvisVoiceDialog(
         VoiceAssistantState.PERMISSION_REQUIRED -> "PERMISSÃO DE ÁUDIO NECESSÁRIA"
         VoiceAssistantState.ERROR -> "MOTOR OFFLINE AGUARDANDO"
         VoiceAssistantState.UNINITIALIZED -> "ASSISTENTE DESATIVADO"
-        else -> { "ASSISTENTE DESATIVADO"}
+        else -> { "ASSISTENTE DESATIVADO" }
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -162,7 +168,7 @@ fun JarvisVoiceDialog(
                                 }
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
-                            Text(text = cmd.icon, fontSize = 16.sp)
+                            Icon(cmd.icon, contentDescription = null, tint = stateColor, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = cmd.title,

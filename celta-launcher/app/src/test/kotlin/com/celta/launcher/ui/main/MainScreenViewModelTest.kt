@@ -153,6 +153,9 @@ class MainScreenViewModelTest : KoinTest {
     fun `telemetry inicialmente disponivel em modo demo com Turbine`() = runTest(testDispatcher) {
         // Arrange
         val viewModel = createViewModel()
+        viewModel.startVoiceAfterFirstFrame()
+        advanceTimeBy(250)
+        runCurrent()
 
         // Act & Assert
         viewModel.sourceMode.test {
