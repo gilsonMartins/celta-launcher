@@ -21,7 +21,7 @@
 | Branch | Função | Vida | Quem escreve nela |
 |---|---|---|---|
 | `main` | Produção. Cada commit de merge = uma versão publicada (tag `vX.Y.Z`) | permanente | **ninguém diretamente**; só merge de `release/*` |
-| `develop` | Integração do próximo release | permanente | **ninguém diretamente**; só merge de `feat/*`, `fix/*`, `chore/*`, `hotfix/*`, `dependabot/*` (+ back-merge de `release/*`) |
+| `develop` | Integração do próximo release | permanente | **ninguém diretamente**; só merge de `feat/*`, `fix/*`, `chore/*`, `hotfix/*`, `dependabot/*`, `codex/*` (+ back-merge de `release/*`) |
 | `release/X.Y.Z` | Estabilização e fechamento de versão | curta | commit de preparo (`version.txt`/`CHANGELOG.md`); recebe `develop` e `hotfix/*` por PR |
 | `feat/<slug>` | Nova funcionalidade | curta | autor |
 | `fix/<slug>` | Correção de bug **não urgente** (vai no próximo release) | curta | autor |
