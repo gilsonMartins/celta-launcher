@@ -53,9 +53,11 @@ class JarvisVoiceManagerTest {
 
         editor = mockk(relaxed = true) {
             every { putInt(any(), any()) } returns this
+            every { putBoolean(any(), any()) } returns this
         }
         prefs = mockk(relaxed = true) {
             every { getInt("input", 0) } returns 0
+            every { getBoolean("grammar_enabled", true) } returns true
             every { edit() } returns editor
         }
         context = mockk(relaxed = true) {
@@ -126,6 +128,27 @@ class JarvisVoiceManagerTest {
         }
 
         verify(exactly = 1) { editor.putInt("input", 2) }
+        verify(exactly = 1) { editor.apply() }
+    }
+
+    @Test
+    fun `setGrammarEnabled atualiza estado e persiste preferencia`() = runTest(testDispatcher) {
+        every { ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) } returns
+            PackageManager.PERMISSION_DENIED
+        val manager = JarvisVoiceManager(
+            context = context,
+            commandRouter = router,
+            audioAlertManager = audioAlertManager,
+            scope = backgroundScope,
+            ioDispatcher = testDispatcher,
+            speechSource = speechSource
+        )
+
+        manager.setGrammarEnabled(false)
+        runCurrent()
+
+        assertEquals(false, manager.grammarEnabled.value)
+        verify(exactly = 1) { editor.putBoolean("grammar_enabled", false) }
         verify(exactly = 1) { editor.apply() }
     }
 

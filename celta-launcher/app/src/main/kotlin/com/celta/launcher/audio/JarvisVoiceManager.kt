@@ -87,12 +87,24 @@ class JarvisVoiceManager(
     private val micSettings = context.getSharedPreferences("jarvis_microphone", Context.MODE_PRIVATE)
     private val _microphonePreference = MutableStateFlow(micSettings.getInt("input", 0).coerceIn(0, 2))
     val microphonePreference: StateFlow<Int> = _microphonePreference.asStateFlow()
+    private val _grammarEnabled = MutableStateFlow(micSettings.getBoolean("grammar_enabled", true))
+    val grammarEnabled: StateFlow<Boolean> = _grammarEnabled.asStateFlow()
 
     fun selectMicrophone(preference: Int) {
         val selected = preference.coerceIn(0, 2)
         if (selected == _microphonePreference.value) return
         _microphonePreference.value = selected
         scope.launch(ioDispatcher) { micSettings.edit().putInt("input", selected).apply() }
+        recognitionJob?.cancel()
+        recognitionJob = null
+        startListening()
+    }
+
+    /** Alterna a gramática restrita para comparação controlada do reconhecedor Vosk. */
+    fun setGrammarEnabled(enabled: Boolean) {
+        if (enabled == _grammarEnabled.value) return
+        _grammarEnabled.value = enabled
+        scope.launch(ioDispatcher) { micSettings.edit().putBoolean("grammar_enabled", enabled).apply() }
         recognitionJob?.cancel()
         recognitionJob = null
         startListening()
@@ -254,7 +266,7 @@ class JarvisVoiceManager(
                 speechSource.recognitionEvents(
                     model = currentModel,
                     microphonePreference = _microphonePreference.value,
-                    grammar = grammarJson
+                    grammar = grammarJson.takeIf { _grammarEnabled.value }
                 ).collect { event ->
                     when (event) {
                         VoskSpeechEvent.ListeningStarted -> {
