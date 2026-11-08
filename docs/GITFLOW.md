@@ -21,14 +21,15 @@
 | Branch | Função | Vida | Quem escreve nela |
 |---|---|---|---|
 | `main` | Produção. Cada commit de merge = uma versão publicada (tag `vX.Y.Z`) | permanente | **ninguém diretamente**; só merge de `release/*` |
-| `develop` | Integração do próximo release | permanente | **ninguém diretamente**; só merge de `feat/*`, `fix/*`, `chore/*`, `hotfix/*` (+ back-merge de `release/*`) |
+| `develop` | Integração do próximo release | permanente | **ninguém diretamente**; só merge de `feat/*`, `fix/*`, `chore/*`, `hotfix/*`, `dependabot/*` (+ back-merge de `release/*`) |
 | `release/X.Y.Z` | Estabilização e fechamento de versão | curta | commit de preparo (`version.txt`/`CHANGELOG.md`); recebe `develop` e `hotfix/*` por PR |
 | `feat/<slug>` | Nova funcionalidade | curta | autor |
 | `fix/<slug>` | Correção de bug **não urgente** (vai no próximo release) | curta | autor |
 | `chore/<slug>` | Manutenção, docs, CI, refactor, dependências | curta | autor |
 | `hotfix/<slug>` | Correção **urgente de produção**, nasce da `main` | curtíssima | autor |
+| `dependabot/*` | Atualizações automatizadas de dependências | curta | GitHub (Dependabot) |
 
-**Nomes:** `^(feat|fix|chore|hotfix)/[a-z0-9][a-z0-9._-]*$` ou `release/X.Y.Z`. Ex.: `feat/dtc-leitura-falhas`, `hotfix/crash-serial`, `release/1.3.0`.
+**Nomes:** `^(feat|fix|chore|hotfix)/[a-z0-9][a-z0-9._-]*$`, `release/X.Y.Z` ou `dependabot/*`. Ex.: `feat/dtc-leitura-falhas`, `hotfix/crash-serial`, `release/1.3.0`, `dependabot/gradle/com.android.tools.build-gradle-8.1.0`.
 
 ---
 
@@ -40,6 +41,7 @@ flowchart LR
     X[fix/*] --> D
     C[chore/*] --> D
     H[hotfix/*] --> D
+    DEP[dependabot/*] --> D
     D --> R[release/X.Y.Z]
     H -. "da main" .-> R
     R --> M[main]
@@ -47,15 +49,15 @@ flowchart LR
     M -. "tag vX.Y.Z + Release + APK" .-> T((Publicado))
 ```
 
-| Destino ↓ / Origem → | feat/fix/chore | hotfix/* | develop | release/* | main |
-|---|:--:|:--:|:--:|:--:|:--:|
-| **develop** | ✅ | ✅ (backport) | — | ✅ (back-merge) | ❌ |
-| **release/\*** | ❌ | ✅ | ✅ | — | ❌ |
-| **main** | ❌ | ❌ | ❌ | ✅ **única** | — |
+| Destino ↓ / Origem → | feat/fix/chore | hotfix/* | dependabot/* | develop | release/* | main |
+|---|:--:|:--:|:--:|:--:|:--:|:--:|
+| **develop** | ✅ | ✅ (backport) | ✅ | — | ✅ (back-merge) | ❌ |
+| **release/\*** | ❌ | ✅ | ❌ | ✅ | — | ❌ |
+| **main** | ❌ | ❌ | ❌ | ❌ | ✅ **única** | — |
 
 Qualquer combinação fora da tabela é **bloqueada** (local: hooks; servidor: workflow *Branch Policy* e *CI*).
 
-> **Nota de projeto — back-merge `release/* → develop`:** exceção necessária e documentada. Sem ela, o `version.txt` e o histórico da release nunca voltam à `develop` e o próximo release conflita. É a única entrada em `develop` que não vem de `feat|fix|chore|hotfix`.
+> **Nota de projeto — back-merge `release/* → develop` e automação `dependabot/* → develop`:** exceções necessárias e documentadas. Sem o back-merge, o `version.txt` e o histórico da release nunca voltam à `develop` e o próximo release conflita. As branches de atualização automática de dependências abertas pelo GitHub Dependabot (`dependabot/*`) são autorizadas a abrir PRs exclusivamente apontando para a base `develop`.
 
 ---
 
