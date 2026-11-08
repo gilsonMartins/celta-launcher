@@ -64,11 +64,11 @@ fun JarvisVoiceDialog(
     onDismiss: () -> Unit
 ) {
     val quickCommands = listOf(
-        QuickVoiceCommand("Abrir veículo", "abrir veículo", Icons.Rounded.DirectionsCar),
+        QuickVoiceCommand("Abrir veículo", "abrir veículo", Icons.Rounded.Home),
         QuickVoiceCommand("Diagnóstico", "abrir diagnóstico", Icons.Rounded.Build),
-        QuickVoiceCommand("Mostrar falhas", "mostrar falhas", Icons.Rounded.Warning),
+        QuickVoiceCommand("Mostrar falhas", "mostrar falhas", Icons.Rounded.DeleteSweep),
         QuickVoiceCommand("Abrir viagem", "abrir viagem", Icons.Rounded.Assessment),
-        QuickVoiceCommand("Manutenção", "abrir manutenção", Icons.Rounded.Settings),
+        QuickVoiceCommand("Manutenção", "abrir manutenção", Icons.Rounded.Build),
         QuickVoiceCommand("Abrir música", "abrir música", Icons.Rounded.MusicNote),
         QuickVoiceCommand("Abrir Waze", "abrir waze", Icons.Rounded.Navigation),
         QuickVoiceCommand("Reativar Jarvis", "reativar voz", Icons.AutoMirrored.Rounded.VolumeUp)
