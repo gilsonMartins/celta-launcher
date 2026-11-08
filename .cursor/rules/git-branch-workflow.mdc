@@ -1,0 +1,13 @@
+---
+description: Git and pull request workflow for this project
+alwaysApply: true
+---
+
+# Git workflow
+
+- Use the Git CLI for repository operations.
+- Start every new change from the current `develop` branch unless the user explicitly names another base.
+- Create a dedicated `codex/` branch before editing; do not edit directly on `develop`.
+- Open every pull request with `develop` as its base branch.
+- Before creating or updating a PR, verify the base branch and head branch explicitly.
+- Preserve unrelated user changes and do not use destructive commands without explicit authorization.
