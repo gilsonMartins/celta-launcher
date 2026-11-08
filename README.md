@@ -82,7 +82,10 @@ celta-launcher/
 │   ├── extrair_apks.ps1        # Backup dos APKs da multimídia
 │   ├── otimizar_adak.ps1       # Otimização de serviços da central
 │   └── restaurar_adak.ps1      # Restauração de fábrica
+├── .githooks/                  # Hooks locais: CI a cada commit/push + políticas GitFlow
+├── .github/                    # Workflows (CI, Branch Policy, Release), CODEOWNERS, templates
 └── docs/                       # Documentação e capturas de tela
+    ├── GITFLOW.md                        # Constituição de fluxo, versão e entrega
     ├── DOCUMENTACAO_MULTIMIDIA_CELTA.md  # Sistema ADAK completo
     ├── PROJETO_CELTA_OBD2_LAUNCHER.md    # Especificação técnica
     ├── RELATORIO_PROGRESSO.md            # Relatório de progresso
@@ -93,6 +96,7 @@ celta-launcher/
 
 ## 📚 Documentação
 
+- [📜 Constituição GitFlow (branches, PRs, versionamento, CI)](docs/GITFLOW.md)
 - [Sistema multimídia ADAK](docs/DOCUMENTACAO_MULTIMIDIA_CELTA.md)
 - [Especificação técnica](docs/PROJETO_CELTA_OBD2_LAUNCHER.md)
 - [Relatório de progresso](docs/RELATORIO_PROGRESSO.md)
@@ -100,6 +104,19 @@ celta-launcher/
 - Scripts PowerShell: `scripts/`
 
 ---
+
+## 🤝 Contribuindo
+
+Fluxo completo em [docs/GITFLOW.md](docs/GITFLOW.md). Resumo:
+
+```powershell
+.\scripts\install-hooks.ps1                  # uma vez após o clone (ativa CI local por commit/push)
+git switch develop; git switch -c feat/minha-feature
+```
+
+- `feat|fix|chore|hotfix/*` → PR para `develop`
+- `develop` / `hotfix/*` → PR para `release/X.Y.Z` → PR para `main` (única porta de entrada, sempre com versão maior)
+- Push direto em `main`, `develop` e `release/*` é bloqueado; commits seguem Conventional Commits.
 
 ## 🚀 Como Executar
 

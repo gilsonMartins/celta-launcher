@@ -1,11 +1,13 @@
 ## O que mudou
-<!-- Título do PR no formato Conventional Commits: feat|fix|docs|chore|refactor|perf|test|ci|build -->
+<!-- Título no formato Conventional Commits: feat|fix|chore|hotfix|release(...): descrição -->
 
-## Tipo
-- [ ] feat (minor)  - [ ] fix (patch)  - [ ] breaking change (major)  - [ ] docs/chore/ci
+## Fluxo (docs/GITFLOW.md)
+- [ ] Origem/destino corretos: `feat|fix|chore|hotfix/*` → `develop` · `develop|hotfix/*` → `release/X.Y.Z` · `release/X.Y.Z` → `main`
+- [ ] Release: `version.txt` aumentado (SemVer) e igual ao nome da branch
+- [ ] Hotfix: também aberto/portado para `develop`
 
 ## Checklist do revisor
-- [ ] CI verde (lint, testes, build)
+- [ ] CI verde (lint, testes, build) e CI local executado
 - [ ] Sem APK/keystore/segredos/modelos pesados no diff
 - [ ] Imagens em `docs/screenshots/vN/`
 - [ ] README/docs atualizados quando necessário
