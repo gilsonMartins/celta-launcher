@@ -82,6 +82,13 @@ class MainScreenViewModel(
     private val updateOdometerUseCase: UpdateOdometerUseCase = UpdateOdometerUseCase(maintenanceManager)
 ) : ViewModel(), JarvisActionListener {
 
+    private data class VoiceSnapshot(
+        val state: VoiceAssistantState,
+        val text: String,
+        val hypothesis: String,
+        val diagnostic: String
+    )
+
     // Estado físico/3D dos atuadores do Celta (Faróis, Pisca-Alerta, Giro 360)
     private val _headlightsOn = MutableStateFlow(true)
     val headlightsOn: StateFlow<Boolean> = _headlightsOn.asStateFlow()
@@ -262,23 +269,18 @@ class MainScreenViewModel(
         },
         combine(
             combine(voiceState, lastVoiceText, lastVoiceHypothesis, voiceDiagnostic) { vState, vText, vHypothesis, diagnostic ->
-                arrayOf(vState, vText, vHypothesis, diagnostic)
+                VoiceSnapshot(vState, vText, vHypothesis, diagnostic)
             },
             combine(voiceCommandHistory, lastAssistantResponse, showVoiceVisualFeedback) { history, vResp, vFeedback ->
                 Triple(history, vResp, vFeedback)
             }
         ) { voice, extras ->
-            @Suppress("UNCHECKED_CAST")
-            val vState = voice[0] as VoiceAssistantState
-            val vText = voice[1] as String
-            val vHypothesis = voice[2] as String
-            val diagnostic = voice[3] as String
             { base: LauncherUiState ->
                 base.copy(
-                    voiceState = vState,
-                    lastVoiceText = vText,
-                    lastVoiceHypothesis = vHypothesis,
-                    voiceDiagnostic = diagnostic,
+                    voiceState = voice.state,
+                    lastVoiceText = voice.text,
+                    lastVoiceHypothesis = voice.hypothesis,
+                    voiceDiagnostic = voice.diagnostic,
                     voiceCommandHistory = extras.first,
                     lastAssistantResponse = extras.second,
                     showVoiceVisualFeedback = extras.third
