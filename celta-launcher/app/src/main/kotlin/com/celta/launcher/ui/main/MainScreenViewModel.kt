@@ -82,6 +82,13 @@ class MainScreenViewModel(
     private val updateOdometerUseCase: UpdateOdometerUseCase = UpdateOdometerUseCase(maintenanceManager)
 ) : ViewModel(), JarvisActionListener {
 
+    private data class VoiceSnapshot(
+        val state: VoiceAssistantState,
+        val text: String,
+        val hypothesis: String,
+        val diagnostic: String
+    )
+
     // Estado físico/3D dos atuadores do Celta (Faróis, Pisca-Alerta, Giro 360)
     private val _headlightsOn = MutableStateFlow(true)
     val headlightsOn: StateFlow<Boolean> = _headlightsOn.asStateFlow()
@@ -137,6 +144,15 @@ class MainScreenViewModel(
 
     val lastVoiceText: StateFlow<String> = voiceManager.lastRecognizedText
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRecognizedText.value)
+
+    val lastVoiceHypothesis: StateFlow<String> = voiceManager.lastRawHypothesis
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    val voiceDiagnostic: StateFlow<String> = voiceManager.lastRecognitionDiagnostic
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "idle")
+
+    val voiceCommandHistory: StateFlow<List<String>> = voiceManager.commandHistory
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _maintenanceItems = MutableStateFlow(getMaintenanceItems())
     val maintenanceItems: StateFlow<List<MaintenanceItem>> = _maintenanceItems.asStateFlow()
@@ -251,13 +267,23 @@ class MainScreenViewModel(
                 )
             }
         },
-        combine(voiceState, lastVoiceText, lastAssistantResponse, showVoiceVisualFeedback) { vState, vText, vResp, vFeedback ->
+        combine(
+            combine(voiceState, lastVoiceText, lastVoiceHypothesis, voiceDiagnostic) { vState, vText, vHypothesis, diagnostic ->
+                VoiceSnapshot(vState, vText, vHypothesis, diagnostic)
+            },
+            combine(voiceCommandHistory, lastAssistantResponse, showVoiceVisualFeedback) { history, vResp, vFeedback ->
+                Triple(history, vResp, vFeedback)
+            }
+        ) { voice, extras ->
             { base: LauncherUiState ->
                 base.copy(
-                    voiceState = vState,
-                    lastVoiceText = vText,
-                    lastAssistantResponse = vResp,
-                    showVoiceVisualFeedback = vFeedback
+                    voiceState = voice.state,
+                    lastVoiceText = voice.text,
+                    lastVoiceHypothesis = voice.hypothesis,
+                    voiceDiagnostic = voice.diagnostic,
+                    voiceCommandHistory = extras.first,
+                    lastAssistantResponse = extras.second,
+                    showVoiceVisualFeedback = extras.third
                 )
             }
         },
@@ -294,6 +320,9 @@ class MainScreenViewModel(
             showVoiceDialog = _showVoiceDialog.value,
             voiceState = voiceManager.assistantState.value,
             lastVoiceText = voiceManager.lastRecognizedText.value,
+            lastVoiceHypothesis = lastVoiceHypothesis.value,
+            voiceDiagnostic = voiceDiagnostic.value,
+            voiceCommandHistory = voiceCommandHistory.value,
             lastAssistantResponse = commandRouter.lastAssistantResponse.value,
             showVoiceVisualFeedback = voiceManager.showVisualFeedback.value,
             headlightsOn = _headlightsOn.value,
