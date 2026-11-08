@@ -527,6 +527,28 @@ class MainScreenViewModel(
         voiceManager.simulateVoiceCommand(cmd)
     }
 
+    /** Snapshot portátil para suporte e validação de bancada, sem depender de hardware. */
+    fun createDiagnosticsSnapshot(): String = buildString {
+        appendLine("CELTA_LAUNCHER_DIAGNOSTICS")
+        appendLine("timestamp=${System.currentTimeMillis()}")
+        appendLine("source_mode=${sourceMode.value}")
+        appendLine("connection_state=${connectionState.value}")
+        appendLine("telemetry_status=${telemetry.value.status}")
+        appendLine("speed_kmh=${telemetry.value.speed}")
+        appendLine("rpm=${telemetry.value.rpm}")
+        appendLine("coolant_c=${telemetry.value.coolant}")
+        appendLine("voltage=${telemetry.value.volt}")
+        appendLine("trip_distance_km=${tripData.value.distanceKm}")
+        appendLine("trip_cost=${tripData.value.costReais}")
+        appendLine("voice_state=${voiceState.value}")
+        appendLine("voice_diagnostic=${voiceDiagnostic.value}")
+        appendLine("voice_last_text=${lastVoiceText.value}")
+        appendLine("voice_last_hypothesis=${lastVoiceHypothesis.value}")
+        appendLine("voice_history=${voiceCommandHistory.value.joinToString(" | ")}")
+        appendLine("active_tab=${_activeTab.value}")
+        appendLine("car3d_preset=${_car3DConfig.value.preset}")
+    }
+
     override fun onCleared() {
         super.onCleared()
         // Serviços são singletons Koin (ciclo de vida do processo); aqui só desacoplamos o VM.

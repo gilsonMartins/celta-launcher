@@ -40,6 +40,7 @@ fun DiagnosticsFuelScreen(
     onTriggerBadFuel: () -> Unit,
     onTriggerStaleReading: () -> Unit,
     onTriggerNoResponse: () -> Unit,
+    onExportDiagnostics: () -> Unit,
     onTestVoice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -265,6 +266,7 @@ fun DiagnosticsFuelScreen(
             ) {
                 SmallSimButton("🕒 Leitura antiga", Color(0xFFFFC107), Modifier.weight(1f), onTriggerStaleReading)
                 SmallSimButton("⚠️ Sem resposta", Color(0xFFFF5252), Modifier.weight(1f), onTriggerNoResponse)
+                SmallSimButton("📋 Exportar log", Color(0xFF80CBC4), Modifier.weight(1f), onExportDiagnostics)
             }
         }
     }

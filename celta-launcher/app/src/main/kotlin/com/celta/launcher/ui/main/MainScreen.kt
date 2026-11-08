@@ -27,6 +27,8 @@ import com.celta.launcher.ui.dialogs.MaintenanceDialog
 import com.celta.launcher.ui.dialogs.TripEconomyDialog
 import org.koin.androidx.compose.koinViewModel
 import android.widget.Toast
+import android.content.ClipData
+import android.content.ClipboardManager
 
 /** Estado de UI imutável do diálogo de manutenção (Regra 03, Art. I.1). */
 @Immutable
@@ -152,6 +154,11 @@ fun MainScreen(
                 onTriggerBadFuel = { viewModel.triggerTestBadFuel() },
                 onTriggerStaleReading = { viewModel.triggerTestStaleReading() },
                 onTriggerNoResponse = { viewModel.triggerTestNoResponse() },
+                onExportDiagnostics = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Celta diagnostics", viewModel.createDiagnosticsSnapshot()))
+                    Toast.makeText(context, "Snapshot copiado para a área de transferência", Toast.LENGTH_SHORT).show()
+                },
                 onTestVoice = { viewModel.testVoiceAlert() }
             )
             AppScreenTab.CLUSTER -> Unit
