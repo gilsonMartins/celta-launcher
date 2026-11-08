@@ -1,6 +1,6 @@
 # 🚗 Celta Launcher & Telemetria OBD2 — Relatório de Progresso
 
-> **Atualizado em:** 07/11/2026 · **Veículo:** Chevrolet Celta 2010 1.0 Flex · **Central:** ADAK K2401 (Allwinner `ceres_b3`, Android 10, 2 GB RAM, root)
+> **Atualizado em:** 08/11/2026 · **Veículo:** Chevrolet Celta 2010 1.0 Flex · **Central:** ADAK K2401 (Allwinner `ceres_b3`, Android 10, 2 GB RAM, root)
 
 Documento consolidado de tudo o que foi feito no projeto até agora. Os detalhes técnicos completos estão em [DOCUMENTACAO_MULTIMIDIA_CELTA.md](DOCUMENTACAO_MULTIMIDIA_CELTA.md) e [PROJETO_CELTA_OBD2_LAUNCHER.md](PROJETO_CELTA_OBD2_LAUNCHER.md).
 
@@ -12,10 +12,11 @@ Documento consolidado de tudo o que foi feito no projeto até agora. Os detalhes
 
 ```mermaid
 flowchart LR
-    A["32615b8 · MVP Lebol Finanças"] --> B["3290ac5 · first commit (develop)"]
-    B --> C["42c7630 · 05/11 00:13 · Inicialização"]
-    C --> D["9b26d14 · 07/11 01:46 · Fish Audio"]
-    D --> E["eb7a4a7 · 07/11 16:25 · Números neurais (HEAD)"]
+    C["42c7630 · 05/11 · Inicialização"] --> D["9b26d14 · 07/11 · Fish Audio"]
+    D --> E["eb7a4a7 · 07/11 · Números neurais"]
+    E --> F["66fbb0a · 08/11 · PR #1: Clean Architecture + Koin DI"]
+    F --> G["db729b5 · 08/11 · PR #2: UDF + Vosk Flow + Testes"]
+    G --> H["17fb5a7 · 08/11 · PR #3: Use Cases + Seletor de Microfone"]
 ```
 
 ### `42c7630` — 05/11/2026 00:13 · `feat: inicializacao do projeto Celta Launcher e ecossistema OBD2`
@@ -41,8 +42,18 @@ flowchart LR
 - `AudioAlertManager` (+424 linhas): sequenciamento PCM para frases dinâmicas.
 - Ajustes em `JarvisCommandRouter`, `JarvisVoiceManager` e `MainActivity`.
 
-> [!NOTE]
-> A branch `develop` e os dois commits mais antigos (`32615b8`, `3290ac5`) pertencem a outro projeto (Lebol Finanças) e não fazem parte do Celta Launcher. Não há alterações pendentes além deste relatório.
+### `66fbb0a` (PR #1) — 08/11/2026 · `refactor: aplicar constituicao arquitetural SOLID, Coroutines, Compose, Koin e testes`
+- Camada de Domínio pura (`com.celta.launcher.domain.*`): interfaces `TelemetryRepository`, `SettingsRepository` e Use Cases (`ObserveTelemetryUseCase`, `SwitchTelemetrySourceUseCase`, `ScanDtcFaultsUseCase`, `ClearDtcFaultsUseCase`).
+- Purificação de `VehicleTelemetry` e `Car3DConfiguration` (zero imports `androidx.*`/`android.*`), com mapeamento visual isolado em `ui/theme/DomainColors.kt` e `compose_stability.conf`.
+- `UsbSerialDataSource` baseado em `callbackFlow` + `awaitClose` e `TelemetryJsonParser` isolado em `Dispatchers.Default`.
+- Injeção de dependências com **Koin** (`AppModules.kt` + `CeltaApplication.kt`), eliminação de `AudioAlertManager.activeInstance` e encapsulamento de `HandlerThread` em `RearCameraSessionController`.
+
+### `db729b5` (PR #2) & `17fb5a7` (PR #3) — 08/11/2026 · `refactor: concluir fase 2 (UDF, Vosk callbackFlow, IO AudioAlertManager e testes)`
+- Estado consolidado `@Immutable LauncherUiState` e `@Immutable MusicUiState` (`LauncherUiState.kt`), tornando `MainScreen` e `SmartLauncherScreen` 100% UDF.
+- Contratos `MaintenanceRepository` e `TripCalculator` no Domínio + `GetMaintenanceItemsUseCase`, `ResetMaintenanceItemUseCase` e `ResetTripUseCase`.
+- `VoskSpeechDataSource` com `callbackFlow` + `awaitClose` integrado ao `SelectableSpeechService` (seleção de microfone: Automático, Integrado ou Externo P2/USB).
+- Isolamento de I/O da concatenação WAV do `AudioAlertManager` em `Dispatchers.IO`.
+- Suíte completa de testes unitários com JUnit 4, MockK, Turbine e `StandardTestDispatcher` (`MainScreenViewModelTest`, `TelemetryJsonParserTest`, `TripComputerTest`, `JarvisCommandRouterTest`, `SettingsStoreTest`, `JarvisVoiceManagerTest`).
 
 ---
 
@@ -78,24 +89,28 @@ flowchart LR
 
 APKs NWD analisados (Clean-Room, apenas como especificação): `com.nwd.can.setting`, `com.nwd.backcar`, `com.nwd.android.phone`, `com.nwd.audioset`, `com.bt.bc03` entre outros.
 
-### 3.3 App Android — `celta-launcher/` (Kotlin + Compose, ~37 arquivos-fonte)
+### 3.3 App Android — `celta-launcher/` (Kotlin + Compose + Koin DI, Clean Architecture)
 
 | Camada | Arquivos principais | O que faz |
 |---|---|---|
-| **Modelo** | `VehicleTelemetry`, `DtcFault`, `Car3DConfiguration` | Entidades de telemetria, falhas e configuração 3D |
-| **Dados** | `UsbSerialManager`, `DefaultTelemetryRepository`, `TripComputer`, `MaintenanceManager`, `SettingsStore` | Serial USB (CH340/CP2102/FTDI/CH9102), modos `MOCK_DEMO` e `USB_SERIAL`, consumo, manutenção, preferências |
-| **ViewModel** | `MainScreenViewModel` (382 linhas) | Estado central da UI via `StateFlow` |
-| **Telas** | `SmartLauncherScreen`, `MainScreen`, `DiagnosticsFuelScreen`, `RearCameraScreen`, `VehicleInfoScreen`, `GarageEditor3DScreen` | Launcher, painel, diagnóstico/combustível, câmera de ré automática (marcha R) |
-| **Componentes** | `TachometerGauge`, `SpeedometerCard`, `TelemetryMetricsCard`, `DynamicVehicle3DView`, `CeltaFront2DView`, `LauncherDock`, `JarvisVoiceActiveHud` | Tacômetro até 7.000 RPM, velocímetro, modelo 3D WebGL (temas Neon/CAD/Térmico/Sólido), dock de apps (Waze, Maps, Spotify, Telefone…) |
-| **Diálogos** | `DtcScannerDialog`, `TripEconomyDialog`, `MaintenanceDialog`, `JarvisVoiceDialog` | Scanner DTC modo 03/04, computador de bordo, manutenção, voz |
+| **Domínio (`domain/`)** | `Repositories.kt`, `MaintenanceRepository.kt`, `TelemetryUseCases.kt`, `MaintenanceTripUseCases.kt` | Contratos puros de telemetria, preferências, manutenção e computador de bordo + Use Cases de responsabilidade única |
+| **Modelo (`model/`)** | `VehicleTelemetry`, `DtcFault`, `Car3DConfiguration` | Entidades Kotlin puras (sem imports Android/Compose) com estabilidade configurada via `compose_stability.conf` |
+| **DI (`di/`)** | `AppModules.kt`, `CeltaApplication.kt` | Grafo Koin com escopos explícitos (`single`, `factory`, `viewModel`) e dispatchers nomeados (`IO`, `DEFAULT`, `MAIN`) |
+| **Dados (`data/`)** | `UsbSerialDataSource`, `UsbSerialManager`, `TelemetryJsonParser`, `DefaultTelemetryRepository`, `TripComputer`, `MaintenanceManager`, `SettingsStore` | Serial USB reativa via `callbackFlow` + `awaitClose` (CH340/CP2102/FTDI/CH9102), parsing JSON em `Dispatchers.Default`, modos `MOCK_DEMO` e `USB_SERIAL`, consumo, manutenção, preferências |
+| **ViewModel (`ui/main/`)** | `MainScreenViewModel`, `LauncherUiState` | Estado imutável consolidado (`LauncherUiState` e `MusicUiState`) via `StateFlow` com `SharingStarted.WhileSubscribed(5000)` |
+| **Telas (`ui/main/`)** | `SmartLauncherScreen`, `MainScreen`, `DiagnosticsFuelScreen`, `RearCameraScreen`, `VehicleInfoScreen`, `GarageEditor3DScreen` | Launcher, painel 100% UDF, diagnóstico/combustível, câmera de ré automática (marcha R) com `RearCameraSessionController` |
+| **Componentes (`ui/components/`)** | `TachometerGauge`, `SpeedometerCard`, `TelemetryMetricsCard`, `DynamicVehicle3DView`, `CeltaFront2DView`, `LauncherDock`, `JarvisVoiceActiveHud` | Tacômetro até 7.000 RPM, velocímetro, modelo 3D WebGL (temas Neon/CAD/Térmico/Sólido), dock de apps (Waze, Maps, Spotify, Telefone…) |
+| **Diálogos (`ui/dialogs/`)** | `DtcScannerDialog`, `TripEconomyDialog`, `MaintenanceDialog`, `JarvisVoiceDialog` | Scanner DTC modo 03/04, computador de bordo, manutenção, voz e seletor de microfone |
 
 ### 3.4 Assistente de Voz "Jarvis" — `audio/`
 | Arquivo | Função |
 |---|---|
-| `JarvisVoiceManager.kt` | Reconhecimento offline com Vosk (`vosk-model-small-pt-0.3`, pt-BR) |
+| `VoskSpeechDataSource.kt` | Ponte reativa `callbackFlow` + `awaitClose` para o motor Vosk (`vosk-model-small-pt-0.3`, pt-BR) |
+| `SelectableSpeechService.kt` | Seleção explícita de hardware de microfone (`AudioDeviceInfo`: Automático, Integrado ou Externo P2/USB) |
+| `JarvisVoiceManager.kt` | Gerenciamento de sessão de voz offline, wake-word `"jarvis"`, proteção anti-eco e histórico de comandos |
 | `JarvisCommandRouter.kt` | Gramática veicular: abrir telas/apps, música, relatórios de motor/bateria/temperatura, apagar DTC, reset de trip, silenciar/reativar |
-| `AudioAlertManager.kt` (977 linhas) | Reprodução das vozes neurais, **sequenciamento PCM** para frases dinâmicas (números, horas, unidades) e alertas automáticos |
-| `LocalMusicPlayer.kt` | Player de música local controlado por voz |
+| `AudioAlertManager.kt` | Reprodução das vozes neurais, **sequenciamento PCM** isolado em `Dispatchers.IO` para frases dinâmicas (números, horas, unidades) e alertas automáticos |
+| `LocalMusicPlayer.kt` | Player de música local controlado por voz e integrado ao `MusicUiState` |
 
 **Vozes neurais Fish Audio** (`app/src/main/assets/fish_jarvis/`, ~110 WAVs) geradas pelos scripts em `tools/jarvis-voice/`:
 - Frases de navegação ("abrindo painel", "abrindo Waze"…), confirmações e cancelamentos.
@@ -113,9 +128,11 @@ APKs NWD analisados (Clean-Room, apenas como especificação): `com.nwd.can.sett
 | Item | Status |
 |---|---|
 | Firmware ESP32 | ✅ Gravado (COM8) — falta validar no carro |
-| App compilando e rodando no emulador/smartphone | ✅ |
+| Arquitetura SOLID + Koin DI + UDF Compose | ✅ 100% Conforme (PRs #1, #2 e #3 na `main`) |
+| Suíte de Testes Unitários (JUnit 4 + MockK + Turbine) | ✅ 6 suítes passando (`:app:testDebugUnitTest`) |
+| App compilando e rodando no emulador/smartphone (USB e Wi-Fi ADB) | ✅ |
 | Modo simulação (`MOCK_DEMO`) | ✅ |
-| Voz offline + vozes neurais Fish Audio | ✅ Commitado |
+| Voz offline + seletor de microfone + vozes neurais Fish Audio | ✅ Commitado |
 | Scripts da central ADAK | ✅ |
 | Teste real no Celta (OBD2 → ESP32 → central) | ⏳ Pendente |
 | Câmera de ré com hardware real | ⏳ Pendente |
@@ -127,5 +144,4 @@ APKs NWD analisados (Clean-Room, apenas como especificação): `com.nwd.can.sett
 1. Teste de bancada/no carro seguindo o roteiro da seção 8 de [DOCUMENTACAO_MULTIMIDIA_CELTA.md](DOCUMENTACAO_MULTIMIDIA_CELTA.md).
 2. Validar latência e estabilidade da linha K (5-baud init) com o ELM327.
 3. Ajustar limiares de alerta (temperatura/tensão) com dados reais.
-4. Limpar arquivos de crash da JVM (`hs_err_pid*.log`) em `celta-launcher/`.
-5. Avaliar evolução para módulos Gradle (`:core:model`, `:core:data`, `:core:domain`, `:feature:*`).
+4. Avaliar evolução futura para multimódulos Gradle (`:core:model`, `:core:data`, `:core:domain`, `:feature:*`).

@@ -79,7 +79,7 @@ val dataModule = module {
     single { AudioAlertManager(androidContext(), get(named(DISPATCHER_IO))) }
     single { LocalMusicPlayer(androidContext(), get(named(DISPATCHER_IO))) }
     single { JarvisCommandRouter(androidContext(), get(), get(), get()) }
-    single<SpeechRecognitionSource> { VoskSpeechDataSource() }
+    single<SpeechRecognitionSource> { VoskSpeechDataSource(androidContext()) }
     single {
         JarvisVoiceManager(
             context = androidContext(),
