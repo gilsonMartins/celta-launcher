@@ -6,16 +6,17 @@
 #
 # Matriz (head -> base permitido):
 #   feat|fix|chore|hotfix/*  -> develop
+#   dependabot/*             -> develop
 #   release/X.Y.Z            -> develop (back-merge) | main
 #   develop                  -> release/*
 #   hotfix/*                 -> release/*
 #   main                     -> (nunca é origem)
 
-NAME_RE='^(feat|fix|chore|hotfix)/[a-z0-9][a-z0-9._-]*$|^release/[0-9]+\.[0-9]+\.[0-9]+$|^(main|develop)$'
+NAME_RE='^(feat|fix|chore|hotfix)/[a-z0-9][a-z0-9._-]*$|^release/[0-9]+\.[0-9]+\.[0-9]+$|^(main|develop)$|^dependabot/.+$'
 
 check_name() {
   if [[ "$1" =~ $NAME_RE ]]; then return 0; fi
-  echo "✖ Nome de branch inválido: '$1'. Use feat/*, fix/*, chore/*, hotfix/* ou release/X.Y.Z" >&2
+  echo "✖ Nome de branch inválido: '$1'. Use feat/*, fix/*, chore/*, hotfix/*, release/X.Y.Z ou dependabot/*" >&2
   return 1
 }
 
@@ -23,7 +24,7 @@ check_pr() {
   local head="$1" base="$2" ok=1
   case "$base" in
     develop)
-      [[ "$head" =~ ^(feat|fix|chore|hotfix)/ || "$head" =~ ^release/ ]] && ok=0 ;;
+      [[ "$head" =~ ^(feat|fix|chore|hotfix)/ || "$head" =~ ^release/ || "$head" =~ ^dependabot/ ]] && ok=0 ;;
     release/*)
       [[ "$head" == "develop" || "$head" =~ ^hotfix/ ]] && ok=0 ;;
     main)
@@ -31,7 +32,7 @@ check_pr() {
   esac
   if [ $ok -ne 0 ]; then
     echo "✖ PR '$head' -> '$base' não permitido pela política GitFlow." >&2
-    echo "  develop  <- feat|fix|chore|hotfix/*  (e back-merge de release/*)" >&2
+    echo "  develop  <- feat|fix|chore|hotfix/* | dependabot/*  (e back-merge de release/*)" >&2
     echo "  release/ <- develop | hotfix/*" >&2
     echo "  main     <- release/* (somente)" >&2
     return 1
