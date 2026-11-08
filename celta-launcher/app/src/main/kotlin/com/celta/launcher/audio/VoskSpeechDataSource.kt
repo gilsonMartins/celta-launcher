@@ -1,5 +1,6 @@
 package com.celta.launcher.audio
 
+import android.content.Context
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -24,20 +25,30 @@ sealed interface VoskSpeechEvent {
  * Abstração reativa da fonte de reconhecimento de voz para desacoplamento de hardware e testes.
  */
 interface SpeechRecognitionSource {
-    fun recognitionEvents(model: Model, sampleRate: Float = 16000.0f): Flow<VoskSpeechEvent>
+    fun recognitionEvents(model: Model, sampleRate: Float = 16000.0f, microphonePreference: Int = 0): Flow<VoskSpeechEvent>
     fun setPaused(paused: Boolean)
 }
 
 /**
  * Ponte reativa para o reconhecedor offline Vosk envelopando [Recognizer] e [SpeechService]
+ * (ou [SelectableSpeechService] quando uma entrada de microfone específica é solicitada)
  * em um [callbackFlow] com ciclo de vida determinístico via [awaitClose].
  */
-class VoskSpeechDataSource : SpeechRecognitionSource {
+class VoskSpeechDataSource(
+    private val context: Context? = null
+) : SpeechRecognitionSource {
 
     @Volatile
     private var activeService: SpeechService? = null
 
-    override fun recognitionEvents(model: Model, sampleRate: Float): Flow<VoskSpeechEvent> = callbackFlow {
+    @Volatile
+    private var activeSelectableService: SelectableSpeechService? = null
+
+    override fun recognitionEvents(
+        model: Model,
+        sampleRate: Float,
+        microphonePreference: Int
+    ): Flow<VoskSpeechEvent> = callbackFlow {
         val listener = object : RecognitionListener {
             override fun onPartialResult(hypothesis: String?) {
                 if (hypothesis != null) {
@@ -67,42 +78,72 @@ class VoskSpeechDataSource : SpeechRecognitionSource {
         }
 
         val recognizer = Recognizer(model, sampleRate)
-        val service = try {
-            SpeechService(recognizer, sampleRate)
-        } catch (e: Exception) {
-            runCatching { recognizer.close() }
-            throw e
-        }
+        val appContext = context
 
-        activeService = service
-        try {
-            service.startListening(listener)
-            trySend(VoskSpeechEvent.ListeningStarted)
-        } catch (e: Exception) {
-            activeService = null
-            runCatching {
-                service.stop()
-                service.shutdown()
+        if (microphonePreference != 0 && appContext != null) {
+            val selectable = try {
+                SelectableSpeechService(appContext, recognizer, microphonePreference)
+            } catch (e: Exception) {
+                runCatching { recognizer.close() }
+                throw e
             }
-            runCatching { recognizer.close() }
-            throw e
-        }
+            activeSelectableService = selectable
+            try {
+                selectable.startListening(listener)
+                trySend(VoskSpeechEvent.ListeningStarted)
+            } catch (e: Exception) {
+                activeSelectableService = null
+                runCatching {
+                    selectable.stop()
+                    selectable.shutdown()
+                }
+                throw e
+            }
 
-        awaitClose {
-            activeService = null
-            runCatching {
-                service.stop()
-                service.shutdown()
+            awaitClose {
+                activeSelectableService = null
+                runCatching {
+                    selectable.stop()
+                    selectable.shutdown()
+                }
             }
-            runCatching {
-                recognizer.close()
+        } else {
+            val service = try {
+                SpeechService(recognizer, sampleRate)
+            } catch (e: Exception) {
+                runCatching { recognizer.close() }
+                throw e
+            }
+
+            activeService = service
+            try {
+                service.startListening(listener)
+                trySend(VoskSpeechEvent.ListeningStarted)
+            } catch (e: Exception) {
+                activeService = null
+                runCatching {
+                    service.stop()
+                    service.shutdown()
+                }
+                runCatching { recognizer.close() }
+                throw e
+            }
+
+            awaitClose {
+                activeService = null
+                runCatching {
+                    service.stop()
+                    service.shutdown()
+                }
+                runCatching {
+                    recognizer.close()
+                }
             }
         }
     }
 
     override fun setPaused(paused: Boolean) {
-        runCatching {
-            activeService?.setPause(paused)
-        }
+        runCatching { activeService?.setPause(paused) }
+        runCatching { activeSelectableService?.setPause(paused) }
     }
 }

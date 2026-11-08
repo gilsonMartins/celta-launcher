@@ -1,23 +1,11 @@
 package com.celta.launcher.data
 
-import androidx.compose.runtime.Immutable
 import com.celta.launcher.domain.MaintenanceRepository
 import com.celta.launcher.domain.TripCalculator
 import com.celta.launcher.model.VehicleTelemetry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-@Immutable
-data class TripData(
-    val distanceKm: Float = 0f,
-    val fuelConsumedLiters: Float = 0f,
-    val costReais: Float = 0f,
-    val averageConsumptionKmPerL: Float = 0f,
-    val averageSpeedKmH: Float = 0f,
-    val ecoScore: Int = 92,
-    val tripDurationSeconds: Long = 0L
-)
 
 class TripComputer(
     private val maintenanceManager: MaintenanceRepository,
@@ -26,17 +14,20 @@ class TripComputer(
     private var lastUpdateTs = 0L
     private var totalSpeedSamples = 0
     private var accumulatedSpeed = 0f
+    private var odometerRemainderKm = 0f
 
     private val _tripData = MutableStateFlow(
-        TripData(
-            distanceKm = 14.8f,
-            fuelConsumedLiters = 1.15f,
-            costReais = 1.15f * maintenanceManager.fuelPricePerLiter,
-            averageConsumptionKmPerL = 12.8f,
-            averageSpeedKmH = 42.0f,
-            ecoScore = 94,
-            tripDurationSeconds = 1260L
-        )
+        maintenanceManager.loadSavedTripData()
+            ?.takeIf { it.tripDurationSeconds > 0L || it.distanceKm > 0f }
+            ?: TripData(
+                distanceKm = 14.8f,
+                fuelConsumedLiters = 1.15f,
+                costReais = 1.15f * maintenanceManager.fuelPricePerLiter,
+                averageConsumptionKmPerL = 12.8f,
+                averageSpeedKmH = 42.0f,
+                ecoScore = 94,
+                tripDurationSeconds = 1260L
+            )
     )
     override val tripData: StateFlow<TripData> = _tripData.asStateFlow()
 
@@ -58,6 +49,13 @@ class TripComputer(
         if (speed > 1f) {
             val deltaKm = (speed * (deltaSec / 3600f))
             val current = _tripData.value
+
+            odometerRemainderKm += deltaKm
+            if (odometerRemainderKm >= 1.0f) {
+                val wholeKm = odometerRemainderKm.toInt()
+                odometerRemainderKm -= wholeKm
+                maintenanceManager.currentOdometerKm += wholeKm
+            }
 
             val newDistance = current.distanceKm + deltaKm
             val instKmPerL = telemetry.estimatedConsumptionKmPerL
@@ -91,7 +89,15 @@ class TripComputer(
     override fun resetTrip() {
         accumulatedSpeed = 0f
         totalSpeedSamples = 0
+        odometerRemainderKm = 0f
         lastUpdateTs = clock()
         _tripData.value = TripData()
+    }
+
+    override fun recalculateCost() {
+        val current = _tripData.value
+        _tripData.value = current.copy(
+            costReais = current.fuelConsumedLiters * maintenanceManager.fuelPricePerLiter
+        )
     }
 }

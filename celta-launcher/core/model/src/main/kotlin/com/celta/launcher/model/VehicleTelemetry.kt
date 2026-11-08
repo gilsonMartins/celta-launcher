@@ -1,5 +1,4 @@
-﻿package com.celta.launcher.model
-
+package com.celta.launcher.model
 
 /** Domínio puro: a cor de exibição é mapeada na camada de apresentação (ui.theme.color). */
 enum class FuelQualityStatus(val label: String, val description: String) {

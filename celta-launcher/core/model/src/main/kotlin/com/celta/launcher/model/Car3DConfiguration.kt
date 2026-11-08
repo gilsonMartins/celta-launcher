@@ -1,5 +1,4 @@
-﻿package com.celta.launcher.model
-
+package com.celta.launcher.model
 
 data class ProfileNode2D(
     val id: String,

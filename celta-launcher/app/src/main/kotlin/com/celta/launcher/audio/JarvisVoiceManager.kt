@@ -1,9 +1,7 @@
-﻿package com.celta.launcher.audio
+package com.celta.launcher.audio
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
@@ -12,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,7 +48,7 @@ class JarvisVoiceManager(
     private val audioAlertManager: AudioAlertManager,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val speechSource: SpeechRecognitionSource = VoskSpeechDataSource()
+    private val speechSource: SpeechRecognitionSource = VoskSpeechDataSource(context)
 ) : RecognitionListener {
 
     private companion object {
@@ -58,17 +57,14 @@ class JarvisVoiceManager(
     }
 
     private val TAG = "JarvisVoiceManager"
-    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val _assistantState = MutableStateFlow(VoiceAssistantState.UNINITIALIZED)
     val assistantState: StateFlow<VoiceAssistantState> = _assistantState.asStateFlow()
 
     private val _lastRecognizedText = MutableStateFlow("")
     val lastRecognizedText: StateFlow<String> = _lastRecognizedText.asStateFlow()
-
     private val _lastRawHypothesis = MutableStateFlow("")
     val lastRawHypothesis: StateFlow<String> = _lastRawHypothesis.asStateFlow()
-
     private val _lastRecognitionDiagnostic = MutableStateFlow("idle")
     val lastRecognitionDiagnostic: StateFlow<String> = _lastRecognitionDiagnostic.asStateFlow()
 
@@ -82,6 +78,8 @@ class JarvisVoiceManager(
     val lastAssistantResponse: StateFlow<String> = commandRouter.lastAssistantResponse
 
     private var recognitionJob: Job? = null
+    private var autoDismissJob: Job? = null
+    private var errorRetryJob: Job? = null
     private val micSettings = context.getSharedPreferences("jarvis_microphone", Context.MODE_PRIVATE)
     private val _microphonePreference = MutableStateFlow(micSettings.getInt("input", 0).coerceIn(0, 2))
     val microphonePreference: StateFlow<Int> = _microphonePreference.asStateFlow()
@@ -114,10 +112,14 @@ class JarvisVoiceManager(
     @Volatile
     private var silenceUntilTimestamp = 0L
 
-    private val autoDismissRunnable = Runnable {
-        _showVisualFeedback.value = false
-        isAwaitingCommand = false
-        audioAlertManager.duckAudio(false)
+    private fun scheduleAutoDismiss(delayMs: Long) {
+        autoDismissJob?.cancel()
+        autoDismissJob = scope.launch {
+            delay(delayMs)
+            _showVisualFeedback.value = false
+            isAwaitingCommand = false
+            audioAlertManager.duckAudio(false)
+        }
     }
 
     init {
@@ -126,7 +128,7 @@ class JarvisVoiceManager(
             override fun onPlaybackStarted() {
                 silenceUntilTimestamp = Long.MAX_VALUE
                 _assistantState.value = VoiceAssistantState.SPEAKING
-                mainHandler.post {
+                scope.launch {
                     try {
                         speechSource.setPaused(true)
                         Log.d(TAG, "SpeechService pausado - Jarvis falando.")
@@ -137,9 +139,9 @@ class JarvisVoiceManager(
             }
 
             override fun onPlaybackFinished() {
-                // Mantém uma margem curta para dissipar a reverberação sem perder a resposta inicial.
+                // Mantém margem curta para dissipar a reverberação sem perder a fala inicial.
                 silenceUntilTimestamp = System.currentTimeMillis() + POST_PLAYBACK_GUARD_MS
-                mainHandler.post {
+                scope.launch {
                     if (!stopped) {
                         _assistantState.value = VoiceAssistantState.LISTENING
                     }
@@ -243,7 +245,7 @@ class JarvisVoiceManager(
         _assistantState.value = VoiceAssistantState.LISTENING
         recognitionJob = scope.launch {
             try {
-                speechSource.recognitionEvents(currentModel).collect { event ->
+                speechSource.recognitionEvents(currentModel, microphonePreference = _microphonePreference.value).collect { event ->
                     when (event) {
                         VoskSpeechEvent.ListeningStarted -> {
                             _assistantState.value = VoiceAssistantState.LISTENING
@@ -267,7 +269,10 @@ class JarvisVoiceManager(
 
     fun stop() {
         stopped = true
-        mainHandler.removeCallbacksAndMessages(null)
+        autoDismissJob?.cancel()
+        autoDismissJob = null
+        errorRetryJob?.cancel()
+        errorRetryJob = null
         recognitionJob?.cancel()
         recognitionJob = null
         model?.close()
@@ -281,7 +286,7 @@ class JarvisVoiceManager(
      * automaticamente o volume da música (Audio Ducking) para escuta límpida.
      */
     fun activateListeningForCommand(withVoicePrompt: Boolean = false) {
-        mainHandler.removeCallbacks(autoDismissRunnable)
+        autoDismissJob?.cancel()
         isAwaitingCommand = true
         commandWindowExpiry = System.currentTimeMillis() + COMMAND_WINDOW_MS
         _lastRecognizedText.value = ""
@@ -301,7 +306,7 @@ class JarvisVoiceManager(
         }
 
         // Agenda fechamento automático caso o usuário não fale nada
-        mainHandler.postDelayed(autoDismissRunnable, COMMAND_WINDOW_MS)
+        scheduleAutoDismiss(COMMAND_WINDOW_MS)
     }
 
     fun openVisualAssistant() {
@@ -309,7 +314,8 @@ class JarvisVoiceManager(
     }
 
     fun dismissVisualFeedback() {
-        mainHandler.removeCallbacks(autoDismissRunnable)
+        autoDismissJob?.cancel()
+        autoDismissJob = null
         _showVisualFeedback.value = false
         isAwaitingCommand = false
         audioAlertManager.duckAudio(false)
@@ -334,12 +340,9 @@ class JarvisVoiceManager(
                     _lastRecognizedText.value = text
                     _showVisualFeedback.value = true
                     commandWindowExpiry = System.currentTimeMillis() + COMMAND_WINDOW_MS
-                    mainHandler.removeCallbacks(autoDismissRunnable)
-                    mainHandler.postDelayed(autoDismissRunnable, COMMAND_WINDOW_MS)
+                    scheduleAutoDismiss(COMMAND_WINDOW_MS)
                 }
-            } else {
-                _lastRecognitionDiagnostic.value = "empty_partial"
-            }
+            } else _lastRecognitionDiagnostic.value = "empty_partial"
         }
     }
 
@@ -382,9 +385,12 @@ class JarvisVoiceManager(
         if (!stopped && errorRetryCount < 3) {
             errorRetryCount++
             _assistantState.value = VoiceAssistantState.PROCESSING
-            mainHandler.postDelayed({
+            val retryDelay = 750L * errorRetryCount
+            errorRetryJob?.cancel()
+            errorRetryJob = scope.launch {
+                delay(retryDelay)
                 if (!stopped) startListening()
-            }, 750L * errorRetryCount)
+            }
         } else {
             _assistantState.value = VoiceAssistantState.ERROR
         }
@@ -417,7 +423,6 @@ class JarvisVoiceManager(
         }
 
         if (clean.isBlank() || clean == "[unk]") {
-            _lastRecognitionDiagnostic.value = "empty_or_unknown_after_normalization"
             return
         }
 
@@ -467,16 +472,16 @@ class JarvisVoiceManager(
         lastExecutedText = commandText
         lastExecutedAt = now
         _commandHistory.value = (_commandHistory.value + commandText).takeLast(20)
-        mainHandler.removeCallbacks(autoDismissRunnable)
+        autoDismissJob?.cancel()
         _lastRecognizedText.value = commandText
         _assistantState.value = VoiceAssistantState.PROCESSING
         _showVisualFeedback.value = true
 
-        mainHandler.post {
+        scope.launch {
             commandRouter.processCommand(commandText)
             if (!audioAlertManager.isSpeaking) _assistantState.value = VoiceAssistantState.LISTENING
             // Mantém o feedback visual por 5 segundos após a resposta
-            mainHandler.postDelayed(autoDismissRunnable, 5000L)
+            scheduleAutoDismiss(5000L)
         }
     }
 
@@ -502,7 +507,7 @@ class JarvisVoiceManager(
     fun simulateVoiceCommand(commandText: String) {
         Log.i(TAG, "Simulação de comando de voz: $commandText")
         isAwaitingCommand = true
-        commandWindowExpiry = System.currentTimeMillis() + 8000L
+        commandWindowExpiry = System.currentTimeMillis() + COMMAND_WINDOW_MS
         handleRecognizedUtterance(commandText)
     }
 }

@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,7 +42,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +68,7 @@ fun JarvisVoiceActiveHud(
         modifier = modifier
     ) {
         val transition = rememberInfiniteTransition(label = "jarvis_pulse")
-        
+
         // Pulsação suave do anel holográfico
         val pulseScale by transition.animateFloat(
             initialValue = 0.95f,
@@ -153,7 +156,7 @@ fun JarvisVoiceActiveHud(
 
                         Text(
                             text = "J.A.R.V.I.S. VOICE ASSISTANT",
-                        fontSize = 11.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
                             letterSpacing = 1.2.sp
@@ -269,23 +272,27 @@ fun JarvisVoiceActiveHud(
 
                 // Linha de Pílulas de Comandos Rápidos
                 val quickPills = listOf(
-                    "🔄 Giro 360°" to "girar carro",
-                    "🌡️ Temperatura" to "temperatura",
-                    "🔋 Bateria" to "bateria",
-                    "🗺️ Waze" to "abrir waze",
-                    "🎵 Tocar Música" to "tocar musica",
-                    "🛠️ Garagem 3D" to "abrir garagem",
-                    "🏁 Cluster" to "abrir cluster",
-                    "⛽ Diagnóstico" to "abrir diagnostico",
-                    "🧹 Limpar Falhas" to "limpar falhas"
+                    Triple("Giro 360°", "girar carro", Icons.AutoMirrored.Rounded.RotateRight),
+                    Triple("Temperatura", "temperatura", Icons.Rounded.Thermostat),
+                    Triple("Bateria", "bateria", Icons.Rounded.BatteryStd),
+                    Triple("Waze", "abrir waze", Icons.Rounded.Navigation),
+                    Triple("Tocar música", "tocar musica", Icons.Rounded.MusicNote),
+                    Triple("Garagem 3D", "abrir garagem", Icons.Rounded.Build),
+                    Triple("Cluster", "abrir cluster", Icons.Rounded.Home),
+                    Triple("Diagnóstico", "abrir diagnostico", Icons.Rounded.Assessment),
+                    Triple("Limpar falhas", "limpar falhas", Icons.Rounded.DeleteSweep)
                 )
 
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     listOf("Automático", "Integrado", "Com fio").forEachIndexed { index, label ->
-                        Text("Mic: $label${if (microphonePreference == index) " ✓" else ""}",
+                        Text(
+                            "Mic: $label${if (microphonePreference == index) " ✓" else ""}",
                             color = if (microphonePreference == index) Color.Cyan else Color.White,
-                            modifier = Modifier.clickable { onSelectMicrophone(index) }.padding(8.dp))
+                            modifier = Modifier.clickable { onSelectMicrophone(index) }.padding(8.dp)
+                        )
                     }
                 }
 
@@ -295,7 +302,7 @@ fun JarvisVoiceActiveHud(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    quickPills.forEach { (label, cmd) ->
+                    quickPills.forEach { (label, cmd, icon) ->
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
@@ -304,12 +311,10 @@ fun JarvisVoiceActiveHud(
                                 .clickable { onSendCommand(cmd) }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Text(
-                                text = label,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE2E8F0)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(icon, contentDescription = null, tint = Color(0xFF8BE8D1), modifier = Modifier.size(15.dp))
+                                Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                            }
                         }
                     }
                 }
