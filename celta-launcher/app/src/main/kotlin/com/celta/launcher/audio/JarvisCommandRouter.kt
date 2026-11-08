@@ -244,7 +244,7 @@ class JarvisCommandRouter(
             // --- 9. CONTROLE DO PLAYER LOCAL ---
             clean == "musica" || clean.contains("abrir musica") -> {
                 musicPlayer.playCurrentOrFirst()
-                speakAndRespond("Reproduzindo música local.")
+                speakAndRespond("Reproduzindo música do celular por Bluetooth.")
                 true
             }
             parsedIntent == JarvisIntent.MEDIA_PAUSE || clean.contains("parar musica") || clean.contains("pausar musica") || clean.contains("parar midia") ||
@@ -256,7 +256,7 @@ class JarvisCommandRouter(
             }
             parsedIntent == JarvisIntent.MEDIA_PLAY || clean.contains("continuar") || clean.contains("retomar") || clean.contains("tocar") || clean.contains("play") || clean.contains("musica") -> {
                 musicPlayer.playCurrentOrFirst()
-                speakAndRespond("Reproduzindo música local.")
+                speakAndRespond("Reproduzindo música do celular por Bluetooth.")
                 true
             }
             clean.contains("proxima") || clean.contains("avancar") || clean.contains("pular") -> {

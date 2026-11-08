@@ -26,6 +26,8 @@ import com.celta.launcher.domain.usecase.ResetMaintenanceItemUseCase
 import com.celta.launcher.domain.usecase.ResetTripUseCase
 import com.celta.launcher.domain.usecase.SimulateTelemetryFaultUseCase
 import com.celta.launcher.domain.usecase.ToggleTelemetrySourceUseCase
+import com.celta.launcher.domain.usecase.UpdateFuelPriceUseCase
+import com.celta.launcher.domain.usecase.UpdateOdometerUseCase
 import com.celta.launcher.ui.main.MainScreenViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -79,7 +81,7 @@ val dataModule = module {
     single { AudioAlertManager(androidContext(), get(named(DISPATCHER_IO))) }
     single { LocalMusicPlayer(androidContext(), get(named(DISPATCHER_IO))) }
     single { JarvisCommandRouter(androidContext(), get(), get(), get()) }
-    single<SpeechRecognitionSource> { VoskSpeechDataSource() }
+    single<SpeechRecognitionSource> { VoskSpeechDataSource(androidContext()) }
     single {
         JarvisVoiceManager(
             context = androidContext(),
@@ -100,6 +102,8 @@ val domainModule = module {
     factory { GetMaintenanceItemsUseCase(get()) }
     factory { ResetMaintenanceItemUseCase(get()) }
     factory { ResetTripUseCase(get()) }
+    factory { UpdateFuelPriceUseCase(get(), get()) }
+    factory { UpdateOdometerUseCase(get()) }
 }
 
 val presentationModule = module {
@@ -117,7 +121,12 @@ val presentationModule = module {
             voiceManager = get(),
             maintenanceManager = get(),
             tripComputer = get(),
-            defaultDispatcher = get(named(DISPATCHER_DEFAULT))
+            defaultDispatcher = get(named(DISPATCHER_DEFAULT)),
+            getMaintenanceItems = get(),
+            resetMaintenanceItemUseCase = get(),
+            resetTripUseCase = get(),
+            updateFuelPriceUseCase = get(),
+            updateOdometerUseCase = get()
         )
     }
 }

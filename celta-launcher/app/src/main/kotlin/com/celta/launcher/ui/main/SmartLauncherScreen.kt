@@ -62,17 +62,17 @@ private fun LocalMusicPanel(
     val current = tracks.getOrNull(musicState.currentIndex)
     LaunchedEffect(Unit) { onRefreshMusic() }
     Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
-        Text(current?.title ?: "Música local", color = Color.White,
+        Text(current?.title ?: "Música Bluetooth", color = Color.White,
             fontSize = if (compact) 17.sp else 22.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(current?.artist ?: if (tracks.isEmpty()) "Nenhuma faixa encontrada" else "Pronto para tocar",
+        Text(current?.artist ?: if (musicState.bluetoothConnected) "Celular conectado" else "Conecte o celular por Bluetooth",
             color = Muted, fontSize = if (compact) 13.sp else 16.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (musicState.bluetoothOutput) "Saída Bluetooth ativa" else "Saída local",
+        Text(if (musicState.bluetoothConnected) "Áudio Bluetooth conectado" else "Aguardando conexão Bluetooth",
             color = if (musicState.bluetoothOutput) Mint else Muted, fontSize = if (compact) 12.sp else 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onPreviousTrack) { Icon(Icons.Rounded.SkipPrevious, "Anterior", tint = Color.White) }
-            Button(onClick = onToggleMusic, enabled = tracks.isNotEmpty(),
+            Button(onClick = onToggleMusic, enabled = musicState.bluetoothConnected,
                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Graphite)) {
                 Icon(if (musicState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproduzir")
             }
@@ -305,6 +305,7 @@ private fun SmartTile(label: String, icon: ImageVector, color: Color, modifier: 
     }
 }
 
+@Immutable
 private data class InstalledApp(val packageName: String, val label: String, val icon: androidx.compose.ui.graphics.ImageBitmap)
 
 @Composable

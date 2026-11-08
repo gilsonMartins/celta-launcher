@@ -17,12 +17,14 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +50,7 @@ fun JarvisVoiceDialog(
     onDismiss: () -> Unit
 ) {
     val quickCommands = listOf(
-        QuickVoiceCommand("Girar carro 360", "girar carro", Icons.Rounded.RotateRight),
+        QuickVoiceCommand("Girar carro 360", "girar carro", Icons.AutoMirrored.Rounded.RotateRight),
         QuickVoiceCommand("Garagem 3D", "abrir garagem", Icons.Rounded.Build),
         QuickVoiceCommand("Painel principal", "abrir cluster", Icons.Rounded.Home),
         QuickVoiceCommand("Temperatura", "temperatura", Icons.Rounded.Thermostat),
@@ -58,7 +60,7 @@ fun JarvisVoiceDialog(
         QuickVoiceCommand("Abrir Waze", "abrir waze", Icons.Rounded.Navigation),
         QuickVoiceCommand("Tocar música", "tocar musica", Icons.Rounded.MusicNote),
         QuickVoiceCommand("Pausar mídia", "pausar", Icons.Rounded.PauseCircle),
-        QuickVoiceCommand("Aumentar volume", "aumentar volume", Icons.Rounded.VolumeUp),
+        QuickVoiceCommand("Aumentar volume", "aumentar volume", Icons.AutoMirrored.Rounded.VolumeUp),
         QuickVoiceCommand("Limpar falhas", "limpar falhas", Icons.Rounded.DeleteSweep),
         QuickVoiceCommand("Zerar viagem", "zerar viagem", Icons.Rounded.RestartAlt)
     )
@@ -77,7 +79,7 @@ fun JarvisVoiceDialog(
         VoiceAssistantState.PERMISSION_REQUIRED -> "PERMISSÃO DE ÁUDIO NECESSÁRIA"
         VoiceAssistantState.ERROR -> "MOTOR OFFLINE AGUARDANDO"
         VoiceAssistantState.UNINITIALIZED -> "ASSISTENTE DESATIVADO"
-        else -> { "ASSISTENTE DESATIVADO"}
+        else -> { "ASSISTENTE DESATIVADO" }
     }
 
     Dialog(onDismissRequest = onDismiss) {

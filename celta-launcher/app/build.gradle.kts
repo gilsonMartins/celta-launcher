@@ -49,6 +49,11 @@ composeCompiler {
 }
 
 dependencies {
+  // Modularização Multi-Módulo Clean Architecture (:core:model, :core:domain, :core:data)
+  implementation(project(":core:model"))
+  implementation(project(":core:domain"))
+  implementation(project(":core:data"))
+
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)
@@ -97,7 +102,7 @@ dependencies {
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
   // USB Serial driver para comunicacao com ESP32 (CH340/CH9102/CP2102/FTDI)
-  implementation("com.github.mik3y:usb-serial-for-android:3.8.0")
+  implementation(libs.usb.serial.android)
 
   // Vosk Offline Speech Recognition
   implementation("com.alphacephei:vosk-android:0.3.47")

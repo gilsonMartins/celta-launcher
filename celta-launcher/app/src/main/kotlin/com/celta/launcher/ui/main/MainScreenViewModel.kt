@@ -10,28 +10,33 @@ import com.celta.launcher.audio.JarvisVoiceManager
 import com.celta.launcher.audio.LocalMusicPlayer
 import com.celta.launcher.audio.VoiceAssistantState
 import com.celta.launcher.data.MaintenanceItem
-import com.celta.launcher.data.MaintenanceManager
 import com.celta.launcher.data.ParkedLocation
-import com.celta.launcher.data.TripComputer
 import com.celta.launcher.data.TripData
+import com.celta.launcher.domain.MaintenanceRepository
 import com.celta.launcher.domain.SettingsRepository
 import com.celta.launcher.domain.TelemetryConnectionState
 import com.celta.launcher.domain.TelemetryRepository
 import com.celta.launcher.domain.TelemetrySourceMode
+import com.celta.launcher.domain.TripCalculator
 import com.celta.launcher.domain.usecase.EvaluateTelemetryAlertsUseCase
+import com.celta.launcher.domain.usecase.GetMaintenanceItemsUseCase
 import com.celta.launcher.domain.usecase.ObserveTelemetryUseCase
+import com.celta.launcher.domain.usecase.ResetMaintenanceItemUseCase
+import com.celta.launcher.domain.usecase.ResetTripUseCase
 import com.celta.launcher.domain.usecase.SimulateTelemetryFaultUseCase
 import com.celta.launcher.domain.usecase.SimulatedFault
 import com.celta.launcher.domain.usecase.TelemetryAlert
 import com.celta.launcher.domain.usecase.ToggleTelemetrySourceUseCase
+import com.celta.launcher.domain.usecase.UpdateFuelPriceUseCase
+import com.celta.launcher.domain.usecase.UpdateOdometerUseCase
 import com.celta.launcher.model.Car3DConfiguration
 import com.celta.launcher.model.CarBodyPreset
 import com.celta.launcher.model.DtcDatabase
 import com.celta.launcher.model.DtcFault
 import com.celta.launcher.model.VehicleTelemetry
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -67,9 +72,14 @@ class MainScreenViewModel(
     val musicPlayer: LocalMusicPlayer,
     private val commandRouter: JarvisCommandRouter,
     val voiceManager: JarvisVoiceManager,
-    val maintenanceManager: MaintenanceManager,
-    val tripComputer: TripComputer,
-    private val defaultDispatcher: CoroutineDispatcher
+    val maintenanceManager: MaintenanceRepository,
+    val tripComputer: TripCalculator,
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val getMaintenanceItems: GetMaintenanceItemsUseCase = GetMaintenanceItemsUseCase(maintenanceManager),
+    private val resetMaintenanceItemUseCase: ResetMaintenanceItemUseCase = ResetMaintenanceItemUseCase(maintenanceManager),
+    private val resetTripUseCase: ResetTripUseCase = ResetTripUseCase(tripComputer),
+    private val updateFuelPriceUseCase: UpdateFuelPriceUseCase = UpdateFuelPriceUseCase(maintenanceManager, tripComputer),
+    private val updateOdometerUseCase: UpdateOdometerUseCase = UpdateOdometerUseCase(maintenanceManager)
 ) : ViewModel(), JarvisActionListener {
 
     // Estado físico/3D dos atuadores do Celta (Faróis, Pisca-Alerta, Giro 360)
@@ -128,8 +138,11 @@ class MainScreenViewModel(
     val lastVoiceText: StateFlow<String> = voiceManager.lastRecognizedText
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), voiceManager.lastRecognizedText.value)
 
-    private val _maintenanceItems = MutableStateFlow(maintenanceManager.getMaintenanceItems())
+    private val _maintenanceItems = MutableStateFlow(getMaintenanceItems())
     val maintenanceItems: StateFlow<List<MaintenanceItem>> = _maintenanceItems.asStateFlow()
+
+    private val _odometerKm = MutableStateFlow(maintenanceManager.currentOdometerKm)
+    private val _fuelPricePerLiter = MutableStateFlow(maintenanceManager.fuelPricePerLiter)
 
     val lastAssistantResponse: StateFlow<String> = commandRouter.lastAssistantResponse
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), commandRouter.lastAssistantResponse.value)
@@ -144,7 +157,7 @@ class MainScreenViewModel(
         commandRouter.actionListener = this
 
         if (maintenanceManager.lastParkedLocation == null) {
-            maintenanceManager.lastParkedLocation = ParkedLocation(-3.1190, -60.0217, System.currentTimeMillis() - 7200000L)
+            viewModelScope.launch { maintenanceManager.saveParkedLocationAsync(ParkedLocation(-3.1190, -60.0217, System.currentTimeMillis() - 7200000L)) }
         }
 
         // Restaura o modo de telemetria salvo (ex.: USB Serial após religar o carro)
@@ -157,13 +170,21 @@ class MainScreenViewModel(
             .onEach { _microphonePreference.value = it }
             .launchIn(viewModelScope)
 
-        // Persistência com debounce: sliders da garagem 3D emitem muitas vezes/s (Regra 04, Art. II)
+        // Persistência com debounce: sliders da garagem 3D e trip data emitem muitas vezes/s (Regra 04, Art. II)
         _car3DConfig.drop(1).debounce(PERSIST_DEBOUNCE_MS)
             .onEach { settings.saveCar3DConfig(it) }.launchIn(viewModelScope)
         _activeTab.drop(1)
             .onEach { settings.saveActiveTabName(it.name) }.launchIn(viewModelScope)
         repository.sourceMode.drop(1)
             .onEach { settings.saveSourceModeName(it.name) }.launchIn(viewModelScope)
+        tripComputer.tripData.drop(1).debounce(TRIP_PERSIST_DEBOUNCE_MS)
+            .onEach {
+                maintenanceManager.saveTripDataAsync(it)
+                if (_odometerKm.value != maintenanceManager.currentOdometerKm) {
+                    _odometerKm.value = maintenanceManager.currentOdometerKm
+                    _maintenanceItems.value = getMaintenanceItems()
+                }
+            }.launchIn(viewModelScope)
 
         repository.connectionState.onEach { state ->
             if (repository.sourceMode.value != TelemetrySourceMode.USB_SERIAL) return@onEach
@@ -206,26 +227,27 @@ class MainScreenViewModel(
                 )
             }
         },
-        combine(_activeTab, car3DConfig, _activeFaults, _maintenanceItems) { tab, cfg, faults, maint ->
+        combine(_activeTab, car3DConfig, _activeFaults, _maintenanceItems, _odometerKm) { tab, cfg, faults, maint, odo ->
             { base: LauncherUiState ->
                 base.copy(
                     activeTab = tab,
                     car3DConfig = cfg,
                     activeFaults = faults,
                     maintenanceItems = maint,
-                    odometerKm = maintenanceManager.currentOdometerKm,
-                    fuelPricePerLiter = maintenanceManager.fuelPricePerLiter,
+                    odometerKm = odo,
+                    fuelPricePerLiter = _fuelPricePerLiter.value,
                     parkedLocation = maintenanceManager.lastParkedLocation
                 )
             }
         },
-        combine(_showDtcDialog, _showTripDialog, _showMaintenanceDialog, _showVoiceDialog) { dtc, trip, maint, voice ->
+        combine(_showDtcDialog, _showTripDialog, _showMaintenanceDialog, _showVoiceDialog, _fuelPricePerLiter) { dtc, trip, maint, voice, price ->
             { base: LauncherUiState ->
                 base.copy(
                     showDtcDialog = dtc,
                     showTripDialog = trip,
                     showMaintenanceDialog = maint,
-                    showVoiceDialog = voice
+                    showVoiceDialog = voice,
+                    fuelPricePerLiter = price
                 )
             }
         },
@@ -263,8 +285,8 @@ class MainScreenViewModel(
             car3DConfig = _car3DConfig.value,
             activeFaults = _activeFaults.value,
             maintenanceItems = _maintenanceItems.value,
-            odometerKm = maintenanceManager.currentOdometerKm,
-            fuelPricePerLiter = maintenanceManager.fuelPricePerLiter,
+            odometerKm = _odometerKm.value,
+            fuelPricePerLiter = _fuelPricePerLiter.value,
             parkedLocation = maintenanceManager.lastParkedLocation,
             showDtcDialog = _showDtcDialog.value,
             showTripDialog = _showTripDialog.value,
@@ -285,13 +307,15 @@ class MainScreenViewModel(
         musicPlayer.tracks,
         musicPlayer.currentIndex,
         musicPlayer.isPlaying,
-        musicPlayer.bluetoothOutput
-    ) { tracks, currentIndex, isPlaying, bluetoothOutput ->
+        musicPlayer.bluetoothOutput,
+        musicPlayer.bluetoothConnected
+    ) { tracks, currentIndex, isPlaying, bluetoothOutput, bluetoothConnected ->
         MusicUiState(
             tracks = tracks,
             currentIndex = currentIndex,
             isPlaying = isPlaying,
-            bluetoothOutput = bluetoothOutput
+            bluetoothOutput = bluetoothOutput,
+            bluetoothConnected = bluetoothConnected
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MusicUiState())
 
@@ -356,14 +380,33 @@ class MainScreenViewModel(
     }
 
     fun resetTrip() {
-        tripComputer.resetTrip()
+        resetTripUseCase()
+        viewModelScope.launch {
+            maintenanceManager.saveTripDataAsync(tripComputer.tripData.value)
+        }
         audioAlertManager.play(JarvisClip.TRIP_RESET)
     }
 
     fun resetMaintenanceItem(id: String) {
-        maintenanceManager.resetMaintenance(id)
-        _maintenanceItems.value = maintenanceManager.getMaintenanceItems()
-        audioAlertManager.play(JarvisClip.MAINT_UPDATED)
+        viewModelScope.launch {
+            _maintenanceItems.value = resetMaintenanceItemUseCase(id)
+            audioAlertManager.play(JarvisClip.MAINT_UPDATED)
+        }
+    }
+
+    fun adjustFuelPrice(delta: Float) {
+        viewModelScope.launch {
+            val target = (_fuelPricePerLiter.value + delta).coerceIn(1.0f, 25.0f)
+            _fuelPricePerLiter.value = updateFuelPriceUseCase(target)
+        }
+    }
+
+    fun adjustOdometer(deltaKm: Int) {
+        viewModelScope.launch {
+            val target = (_odometerKm.value + deltaKm).coerceIn(0, 999_999)
+            _maintenanceItems.value = updateOdometerUseCase(target)
+            _odometerKm.value = maintenanceManager.currentOdometerKm
+        }
     }
 
     fun toggleSourceMode() {
@@ -458,10 +501,12 @@ class MainScreenViewModel(
         // Serviços são singletons Koin (ciclo de vida do processo); aqui só desacoplamos o VM.
         if (commandRouter.actionListener === this) commandRouter.actionListener = null
         voiceManager.stop()
+        musicPlayer.release()
     }
 
     private companion object {
         const val PERSIST_DEBOUNCE_MS = 500L
+        const val TRIP_PERSIST_DEBOUNCE_MS = 2000L
 
         /** "#RRGGBB" ou "#AARRGGBB" -> ARGB Long (Kotlin puro, sem android.graphics.Color). */
         fun parseArgbHex(hex: String): Long? {

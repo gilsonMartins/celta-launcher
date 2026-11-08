@@ -2,6 +2,7 @@ package com.celta.launcher.ui.dialogs
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,8 @@ fun TripEconomyDialog(
     tripData: TripData,
     fuelPrice: Float,
     onResetTrip: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onAdjustFuelPrice: (Float) -> Unit = {}
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -105,11 +107,39 @@ fun TripEconomyDialog(
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFF00E676)
                         )
-                        Text(
-                            text = "Baseado em R$ " + String.format("%.2f", fuelPrice) + "/litro",
-                            fontSize = 10.sp,
-                            color = Color(0xFF8E99A8)
-                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "−0,10",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF00E5FF),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0x2200E5FF))
+                                    .clickable { onAdjustFuelPrice(-0.10f) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                            Text(
+                                text = "Baseado em R$ " + String.format("%.2f", fuelPrice) + "/litro",
+                                fontSize = 10.sp,
+                                color = Color(0xFF8E99A8)
+                            )
+                            Text(
+                                text = "+0,10",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF00E5FF),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0x2200E5FF))
+                                    .clickable { onAdjustFuelPrice(0.10f) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 

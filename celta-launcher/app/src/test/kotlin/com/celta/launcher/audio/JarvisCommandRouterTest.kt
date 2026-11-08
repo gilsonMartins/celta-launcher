@@ -200,7 +200,7 @@ class JarvisCommandRouterTest {
                 assertEquals("Jarvis pronto para comandos de voz.", awaitItem())
 
                 assertTrue(router.processCommand("tocar música"))
-                assertEquals("Reproduzindo música local.", awaitItem())
+                assertEquals("Reproduzindo música do celular por Bluetooth.", awaitItem())
                 verify(exactly = 1) { musicPlayer.playCurrentOrFirst() }
 
                 assertTrue(router.processCommand("pausar música"))

@@ -28,10 +28,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -41,7 +42,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +68,7 @@ fun JarvisVoiceActiveHud(
         modifier = modifier
     ) {
         val transition = rememberInfiniteTransition(label = "jarvis_pulse")
-        
+
         // Pulsação suave do anel holográfico
         val pulseScale by transition.animateFloat(
             initialValue = 0.95f,
@@ -156,7 +156,7 @@ fun JarvisVoiceActiveHud(
 
                         Text(
                             text = "J.A.R.V.I.S. VOICE ASSISTANT",
-                        fontSize = 11.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
                             letterSpacing = 1.2.sp
@@ -272,7 +272,7 @@ fun JarvisVoiceActiveHud(
 
                 // Linha de Pílulas de Comandos Rápidos
                 val quickPills = listOf(
-                    Triple("Giro 360°", "girar carro", Icons.Rounded.RotateRight),
+                    Triple("Giro 360°", "girar carro", Icons.AutoMirrored.Rounded.RotateRight),
                     Triple("Temperatura", "temperatura", Icons.Rounded.Thermostat),
                     Triple("Bateria", "bateria", Icons.Rounded.BatteryStd),
                     Triple("Waze", "abrir waze", Icons.Rounded.Navigation),
@@ -283,12 +283,16 @@ fun JarvisVoiceActiveHud(
                     Triple("Limpar falhas", "limpar falhas", Icons.Rounded.DeleteSweep)
                 )
 
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     listOf("Automático", "Integrado", "Com fio").forEachIndexed { index, label ->
-                        Text("Mic: $label${if (microphonePreference == index) " ✓" else ""}",
+                        Text(
+                            "Mic: $label${if (microphonePreference == index) " ✓" else ""}",
                             color = if (microphonePreference == index) Color.Cyan else Color.White,
-                            modifier = Modifier.clickable { onSelectMicrophone(index) }.padding(8.dp))
+                            modifier = Modifier.clickable { onSelectMicrophone(index) }.padding(8.dp)
+                        )
                     }
                 }
 

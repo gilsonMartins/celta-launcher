@@ -1,11 +1,11 @@
-﻿package com.celta.launcher.data
+package com.celta.launcher.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.celta.launcher.domain.SettingsRepository
 import com.celta.launcher.model.Car3DConfiguration
 import com.celta.launcher.model.CarBodyPreset
 import com.celta.launcher.model.NeonViewTheme
-import com.celta.launcher.domain.SettingsRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 

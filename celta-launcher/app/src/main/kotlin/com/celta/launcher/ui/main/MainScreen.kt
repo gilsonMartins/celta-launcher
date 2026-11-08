@@ -1,24 +1,9 @@
 package com.celta.launcher.ui.main
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
@@ -33,22 +18,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
-import com.celta.launcher.model.FuelQualityStatus
-import com.celta.launcher.ui.components.CeltaFront2DView
-import com.celta.launcher.ui.components.DynamicVehicle3DView
 import com.celta.launcher.ui.components.JarvisVoiceActiveHud
-import com.celta.launcher.ui.components.LauncherDock
-import com.celta.launcher.ui.components.SpeedometerCard
-import com.celta.launcher.ui.components.TachometerGauge
-import com.celta.launcher.ui.components.TelemetryMetricsCard
 import com.celta.launcher.ui.dialogs.DtcScannerDialog
 import com.celta.launcher.ui.dialogs.JarvisVoiceDialog
 import com.celta.launcher.ui.dialogs.MaintenanceDialog
 import com.celta.launcher.ui.dialogs.TripEconomyDialog
-import com.celta.launcher.audio.VoiceAssistantState
 import org.koin.androidx.compose.koinViewModel
 import android.widget.Toast
 
@@ -99,7 +78,8 @@ fun MainScreen(
             tripData = uiState.tripData,
             fuelPrice = uiState.fuelPricePerLiter,
             onResetTrip = { viewModel.resetTrip() },
-            onDismiss = { viewModel.closeTripDialog() }
+            onDismiss = { viewModel.closeTripDialog() },
+            onAdjustFuelPrice = { viewModel.adjustFuelPrice(it) }
         )
     }
 
@@ -109,7 +89,8 @@ fun MainScreen(
             items = uiState.maintenanceItems,
             parkedLocation = uiState.parkedLocation,
             onResetItem = { viewModel.resetMaintenanceItem(it) },
-            onDismiss = { viewModel.closeMaintenanceDialog() }
+            onDismiss = { viewModel.closeMaintenanceDialog() },
+            onAdjustOdometer = { viewModel.adjustOdometer(it) }
         )
     }
 
@@ -179,17 +160,3 @@ fun MainScreen(
         RearCameraScreen(modifier = Modifier.fillMaxSize())
     }
 }
-
-private fun calculateGear(speed: Float, rpm: Float): String {
-    if (speed < 5f || rpm < 600f) return "N"
-    val ratio = speed / (rpm / 1000f)
-    return when {
-        ratio in 5.0f..10.0f -> "1ª"
-        ratio in 10.1f..17.0f -> "2ª"
-        ratio in 17.1f..25.0f -> "3ª"
-        ratio in 25.1f..35.0f -> "4ª"
-        ratio > 35.0f -> "5ª"
-        else -> "D"
-    }
-}
-
