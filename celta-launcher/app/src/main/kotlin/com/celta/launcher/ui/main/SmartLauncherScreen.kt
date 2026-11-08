@@ -38,6 +38,7 @@ import com.celta.launcher.domain.SafeDrivingPolicy
 import com.celta.launcher.domain.TelemetrySourceMode
 import com.celta.launcher.model.VehicleTelemetry
 import com.celta.launcher.ui.designsystem.organisms.AutomotiveTopBar
+import com.celta.launcher.ui.dialogs.AppDrawerDialog
 import com.celta.launcher.ui.designsystem.organisms.LauncherDock
 import com.celta.launcher.ui.designsystem.organisms.MediaPlaybackCard
 import com.celta.launcher.ui.designsystem.organisms.SpeedometerCard
@@ -82,7 +83,7 @@ fun SmartLauncherShell(
     }
 
     if (showApps && !safeDriving) {
-        AppLibrary(
+        AppDrawerDialog(
             onDismiss = { showApps = false },
             onSelectTab = { showApps = false; onSelectTab(it) },
             onOpenTrip = { showApps = false; onOpenTrip() },
@@ -291,132 +292,6 @@ fun SmartLauncherShell(
         }
 
         overlay()
-    }
-}
-
-@Immutable
-private data class InstalledApp(val packageName: String, val label: String, val icon: androidx.compose.ui.graphics.ImageBitmap)
-
-@Composable
-private fun AppLibrary(
-    onDismiss: () -> Unit,
-    onSelectTab: (AppScreenTab) -> Unit,
-    onOpenTrip: () -> Unit,
-    onOpenMaintenance: () -> Unit,
-    onToggleMode: () -> Unit,
-    demo: Boolean
-) {
-    val context = LocalContext.current
-    var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var failed by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
-                val pm = context.packageManager
-                pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-                    .distinctBy { it.activityInfo.packageName }
-                    .filter { it.activityInfo.packageName != context.packageName }
-                    .mapNotNull { info ->
-                        runCatching {
-                            InstalledApp(
-                                info.activityInfo.packageName,
-                                info.loadLabel(pm).toString(),
-                                info.loadIcon(pm).toBitmap(64, 64).asImageBitmap()
-                            )
-                        }.getOrNull()
-                    }
-                    .sortedBy { it.label.lowercase(Locale.getDefault()) }
-            }
-        }
-        apps = result.getOrDefault(emptyList())
-        failed = result.isFailure
-        loading = false
-    }
-
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.94f),
-            color = AutomotiveColors.Surface,
-            shape = RoundedCornerShape(28.dp)
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Seus apps e seu Celta",
-                        color = AutomotiveColors.TextPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = onDismiss) {
-                        Text("Fechar", color = AutomotiveColors.Mint, fontSize = 16.sp)
-                    }
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(130.dp),
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    item { LibraryAction("Início", Icons.Rounded.Home) { onSelectTab(AppScreenTab.CLUSTER) } }
-                    item { LibraryAction("Veículo", Icons.Rounded.DirectionsCar) { onSelectTab(AppScreenTab.GARAGE_3D) } }
-                    item { LibraryAction("Diagnóstico", Icons.Rounded.Build) { onSelectTab(AppScreenTab.DIAGNOSTICS) } }
-                    item { LibraryAction("Viagem", Icons.Rounded.Route, onOpenTrip) }
-                    item { LibraryAction("Manutenção", Icons.Rounded.Handyman, onOpenMaintenance) }
-                    item { LibraryAction(if (demo) "Usar USB real" else "Usar demonstração", Icons.Rounded.Usb, onToggleMode) }
-                    items(apps, key = { it.packageName }) { app ->
-                        Surface(
-                            onClick = { openPackage(context, app.packageName) },
-                            color = AutomotiveColors.SurfaceVariant,
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.height(104.dp).padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Image(app.icon, null, Modifier.size(40.dp))
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = app.label,
-                                    color = AutomotiveColors.TextPrimary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-                    }
-                }
-                if (loading || failed || apps.isEmpty()) {
-                    Text(
-                        text = if (loading) "Buscando aplicativos…" else if (failed) "Não foi possível consultar os aplicativos." else "Nenhum outro aplicativo disponível.",
-                        color = AutomotiveColors.TextSecondary
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LibraryAction(label: String, icon: ImageVector, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        color = AutomotiveColors.SurfaceVariant,
-        shape = RoundedCornerShape(18.dp)
-    ) {
-        Column(
-            modifier = Modifier.height(104.dp).padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(icon, null, Modifier.size(30.dp), tint = AutomotiveColors.Mint)
-            Spacer(Modifier.height(6.dp))
-            Text(label, color = AutomotiveColors.TextPrimary, fontSize = 14.sp, maxLines = 2)
-        }
     }
 }
 
