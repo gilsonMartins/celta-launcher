@@ -25,7 +25,12 @@ sealed interface VoskSpeechEvent {
  * Abstração reativa da fonte de reconhecimento de voz para desacoplamento de hardware e testes.
  */
 interface SpeechRecognitionSource {
-    fun recognitionEvents(model: Model, sampleRate: Float = 16000.0f, microphonePreference: Int = 0): Flow<VoskSpeechEvent>
+    fun recognitionEvents(
+        model: Model,
+        sampleRate: Float = 16000.0f,
+        microphonePreference: Int = 0,
+        grammar: String? = null
+    ): Flow<VoskSpeechEvent>
     fun setPaused(paused: Boolean)
 }
 
@@ -47,7 +52,8 @@ class VoskSpeechDataSource(
     override fun recognitionEvents(
         model: Model,
         sampleRate: Float,
-        microphonePreference: Int
+        microphonePreference: Int,
+        grammar: String?
     ): Flow<VoskSpeechEvent> = callbackFlow {
         val listener = object : RecognitionListener {
             override fun onPartialResult(hypothesis: String?) {
@@ -77,7 +83,11 @@ class VoskSpeechDataSource(
             }
         }
 
-        val recognizer = Recognizer(model, sampleRate)
+        val recognizer = if (grammar.isNullOrBlank()) {
+            Recognizer(model, sampleRate)
+        } else {
+            Recognizer(model, sampleRate, grammar)
+        }
         val appContext = context
 
         if (microphonePreference != 0 && appContext != null) {

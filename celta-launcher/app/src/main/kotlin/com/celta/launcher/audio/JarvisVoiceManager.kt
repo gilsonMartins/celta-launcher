@@ -245,7 +245,11 @@ class JarvisVoiceManager(
         _assistantState.value = VoiceAssistantState.LISTENING
         recognitionJob = scope.launch {
             try {
-                speechSource.recognitionEvents(currentModel, microphonePreference = _microphonePreference.value).collect { event ->
+                speechSource.recognitionEvents(
+                    model = currentModel,
+                    microphonePreference = _microphonePreference.value,
+                    grammar = grammarJson
+                ).collect { event ->
                     when (event) {
                         VoskSpeechEvent.ListeningStarted -> {
                             _assistantState.value = VoiceAssistantState.LISTENING
