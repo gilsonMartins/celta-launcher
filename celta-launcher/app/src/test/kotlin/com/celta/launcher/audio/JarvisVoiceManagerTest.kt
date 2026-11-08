@@ -228,6 +228,6 @@ class JarvisVoiceManagerTest {
 
         assertEquals("recognized_final", manager.lastRecognitionDiagnostic.value)
         assertEquals("{\"text\":\"Jarvis abrir diagnóstico\"}", manager.lastRawHypothesis.value)
-        verify(exactly = 1) { router.processCommand("abrir diagnóstico") }
+        verify(exactly = 1) { router.processCommand("abrir diagnostico") }
     }
 }

@@ -301,7 +301,7 @@ class JarvisVoiceManager(
         // Reduz o volume da música no rádio/Spotify para o microfone escutar nitidamente
         audioAlertManager.duckAudio(true)
 
-        if (_assistantState.value != VoiceAssistantState.LISTENING) {
+        if (_assistantState.value != VoiceAssistantState.LISTENING && model != null) {
             startListening()
         }
 
