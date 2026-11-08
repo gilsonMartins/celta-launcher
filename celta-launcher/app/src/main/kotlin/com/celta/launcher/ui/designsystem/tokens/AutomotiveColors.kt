@@ -17,6 +17,14 @@ object AutomotiveColors {
     val Blue = Color(0xFF4FC3F7)
     val Purple = Color(0xFFAB47BC)
 
+    // Aliases Semânticos Automotivos
+    val Success = Mint
+    val Warning = Amber
+    val Error = Red
+    val CyanAccent = Blue
+    val CardBorder = Color(0x33B9C1C8)
+    val BackgroundSecondary = Surface
+
     // Textos
     val TextPrimary = Color(0xFFFFFFFF)
     val TextSecondary = Color(0xFFB9C1C8)

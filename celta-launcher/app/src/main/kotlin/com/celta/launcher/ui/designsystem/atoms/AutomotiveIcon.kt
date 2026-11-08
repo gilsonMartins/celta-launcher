@@ -31,3 +31,19 @@ fun AutomotiveIcon(
         modifier = modifier.size(size.dp)
     )
 }
+
+@Composable
+fun AutomotiveIcon(
+    imageVector: ImageVector,
+    contentDescription: String?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    tint: Color = AutomotiveColors.TextPrimary
+) {
+    Icon(
+        imageVector = imageVector,
+        contentDescription = contentDescription,
+        tint = tint,
+        modifier = modifier.size(size)
+    )
+}

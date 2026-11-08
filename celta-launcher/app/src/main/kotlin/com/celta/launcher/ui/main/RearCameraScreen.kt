@@ -17,9 +17,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,18 +38,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveButton
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveIcon
+import com.celta.launcher.ui.designsystem.atoms.DistanceGuideLines
+import com.celta.launcher.ui.designsystem.organisms.CameraOverlayHUD
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveColors
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveSpacing
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveTypography
 
 /**
- * Tela cheia da câmera de ré. Exibida enquanto a marcha "R" estiver engatada.
- * Prioriza câmera externa (USB/UVC), depois traseira, depois qualquer disponível.
+ * Tela cheia da câmera de ré refatorada em Atomic Design.
+ * Exibida automaticamente quando a marcha "R" estiver engatada ou ativada manualmente.
+ * Inclui guias dinâmicas com perspectiva veicular, sensor HUD e controles com alvos >= 56dp.
  */
 @Composable
-fun RearCameraScreen(modifier: Modifier = Modifier) {
+fun RearCameraScreen(
+    modifier: Modifier = Modifier,
+    steeringAngleDegree: Float = 0f,
+    onDismiss: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     var hasPermission by remember {
         mutableStateOf(
@@ -52,6 +68,7 @@ fun RearCameraScreen(modifier: Modifier = Modifier) {
         )
     }
     var error by remember { mutableStateOf<String?>(null) }
+    var showGuides by remember { mutableStateOf(true) }
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -64,30 +81,69 @@ fun RearCameraScreen(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         if (hasPermission) {
             CameraPreview(onError = { error = it }, modifier = Modifier.fillMaxSize())
-        } else {
-            error = "Permissão de câmera necessária"
+            // 1. Átomo: Linhas guia de manobra
+            DistanceGuideLines(
+                steeringAngleDegree = steeringAngleDegree,
+                showGuides = showGuides,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
-        Text(
-            text = "🅡  CÂMERA DE RÉ",
-            color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(16.dp)
-                .background(Color(0xAAFF1744), RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+        // 2. Organismo: Overlay HUD com telemetria de ré, avisos regulatórios e alternador
+        CameraOverlayHUD(
+            showGuides = showGuides,
+            onToggleGuides = { showGuides = !showGuides },
+            onDismissManual = onDismiss,
+            modifier = Modifier.fillMaxSize()
         )
 
-        error?.let {
-            Text(
-                text = "⚠️ $it",
-                color = Color(0xFFFF9100),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.Center)
-            )
+        // 3. Fallback atômico para ausência de permissão ou erro de hardware
+        if (!hasPermission || error != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.82f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .widthIn(max = 440.dp)
+                        .padding(AutomotiveSpacing.spacingLarge)
+                ) {
+                    AutomotiveIcon(
+                        imageVector = if (!hasPermission) Icons.Default.CameraAlt else Icons.Default.Warning,
+                        contentDescription = "Alerta de Câmera",
+                        tint = if (!hasPermission) AutomotiveColors.CyanAccent else AutomotiveColors.Warning,
+                        size = 56.dp
+                    )
+                    Spacer(modifier = Modifier.height(AutomotiveSpacing.spacingMedium))
+                    Text(
+                        text = if (!hasPermission) "Acesso à Câmera Necessário" else "Câmera Indisponível",
+                        style = AutomotiveTypography.TitleMedium,
+                        color = AutomotiveColors.TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(AutomotiveSpacing.spacingSmall))
+                    Text(
+                        text = if (!hasPermission) {
+                            "Para exibir o vídeo de manobra e as linhas guias, autorize o acesso à câmera neste dispositivo."
+                        } else {
+                            error ?: "Nenhum sinal de vídeo recebido da câmera de ré USB ou integrada."
+                        },
+                        style = AutomotiveTypography.BodyMedium,
+                        color = AutomotiveColors.TextSecondary,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+                    Spacer(modifier = Modifier.height(AutomotiveSpacing.spacingLarge))
+                    if (!hasPermission) {
+                        AutomotiveButton(
+                            text = "Autorizar Câmera",
+                            icon = Icons.Default.CameraAlt,
+                            onClick = { launcher.launch(Manifest.permission.CAMERA) }
+                        )
+                    }
+                }
+            }
         }
     }
 }

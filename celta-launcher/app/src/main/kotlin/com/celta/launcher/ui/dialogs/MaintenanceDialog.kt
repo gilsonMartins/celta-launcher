@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.PinDrop
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,18 +29,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.celta.launcher.data.MaintenanceItem
 import com.celta.launcher.data.ParkedLocation
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveButton
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveIcon
+import com.celta.launcher.ui.designsystem.templates.AutomotiveModalDialogTemplate
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveColors
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveSpacing
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveTypography
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Diálogo modal de Manutenção Preventiva e Localização de Estacionamento.
+ * Refatorado com o template atômico veicular AutomotiveModalDialogTemplate.
+ */
 @Composable
 fun MaintenanceDialog(
     odometerKm: Int,
@@ -50,160 +57,128 @@ fun MaintenanceDialog(
 ) {
     val context = LocalContext.current
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    AutomotiveModalDialogTemplate(
+        title = "Manutenção & Automações",
+        subtitle = "Plano preventivo Chevrolet Celta 1.0 VHC-E",
+        icon = Icons.Default.Build,
+        iconTint = AutomotiveColors.CyanAccent,
+        badgeText = "${odometerKm} km",
+        badgeColor = AutomotiveColors.CyanAccent,
+        onDismiss = onDismiss
     ) {
-        Box(
-            modifier = Modifier
-                .width(620.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF141720))
-                .border(1.dp, Color(0xFF2B3342), RoundedCornerShape(20.dp))
-                .padding(20.dp)
+        // 1. Controle de Odômetro Manual (alvos de toque amplos)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "🔧", fontSize = 20.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "MANUTENÇÃO & AUTOMAÇÕES",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White
-                        )
-                    }
+            Text(
+                text = "AJUSTE DE QUILOMETRAGEM",
+                style = AutomotiveTypography.LabelSmall,
+                color = AutomotiveColors.TextSecondary
+            )
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "−100",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF00E5FF),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0x2200E5FF))
-                                .clickable { onAdjustOdometer(-100) }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                        Text(
-                            text = "ODÔMETRO: ${odometerKm} km",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            color = Color(0xFF00E5FF)
-                        )
-                        Text(
-                            text = "+100",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF00E5FF),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0x2200E5FF))
-                                .clickable { onAdjustOdometer(100) }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                        Text(
-                            text = "+1k",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF00E5FF),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0x2200E5FF))
-                                .clickable { onAdjustOdometer(1000) }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Card "Onde Estacionei?"
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF19202E))
-                        .border(1.dp, Color(0xFF00E5FF).copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                        .padding(12.dp)
+                        .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                        .background(AutomotiveColors.CyanAccent.copy(alpha = 0.15f))
+                        .clickable { onAdjustOdometer(-100) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = "📍", fontSize = 14.sp)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Onde Estacionei?",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                            val timeStr = parkedLocation?.let {
-                                SimpleDateFormat("dd/MM 'às' HH:mm", Locale.getDefault()).format(Date(it.timestamp))
-                            } ?: "Salvo ao desligar o carro"
-                            Text(
-                                text = "Salvo: $timeStr",
-                                fontSize = 10.sp,
-                                color = Color(0xFF8E99A8)
-                            )
-                        }
+                    Text(text = "−100 km", style = AutomotiveTypography.LabelSmall, color = AutomotiveColors.CyanAccent)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                        .background(AutomotiveColors.CyanAccent.copy(alpha = 0.15f))
+                        .clickable { onAdjustOdometer(100) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(text = "+100 km", style = AutomotiveTypography.LabelSmall, color = AutomotiveColors.CyanAccent)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                        .background(AutomotiveColors.CyanAccent.copy(alpha = 0.15f))
+                        .clickable { onAdjustOdometer(1000) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(text = "+1.000 km", style = AutomotiveTypography.LabelSmall, color = AutomotiveColors.CyanAccent)
+                }
+            }
+        }
 
-                        Button(
-                            onClick = { openMaps(context, parkedLocation) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Abrir no Maps", fontSize = 11.sp, color = Color(0xFF0A0C10), fontWeight = FontWeight.Bold)
-                        }
+        Spacer(modifier = Modifier.height(AutomotiveSpacing.spacingMedium))
+
+        // 2. Card "Onde Estacionei?"
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(AutomotiveSpacing.radiusMedium))
+                .background(AutomotiveColors.SurfaceVariant)
+                .border(1.dp, AutomotiveColors.CyanAccent.copy(alpha = 0.3f), RoundedCornerShape(AutomotiveSpacing.radiusMedium))
+                .padding(AutomotiveSpacing.spacingMedium)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AutomotiveIcon(
+                        imageVector = Icons.Default.PinDrop,
+                        contentDescription = "Localização",
+                        tint = AutomotiveColors.CyanAccent,
+                        size = 28.dp
+                    )
+                    Spacer(modifier = Modifier.width(AutomotiveSpacing.spacingSmall))
+                    Column {
+                        Text(
+                            text = "Onde Estacionei o Celta?",
+                            style = AutomotiveTypography.BodyMedium,
+                            color = AutomotiveColors.TextPrimary
+                        )
+                        val timeStr = parkedLocation?.let {
+                            SimpleDateFormat("dd/MM 'às' HH:mm", Locale.getDefault()).format(Date(it.timestamp))
+                        } ?: "Salvo ao desligar o motor"
+                        Text(
+                            text = "Última parada: $timeStr",
+                            style = AutomotiveTypography.BodySmall,
+                            color = AutomotiveColors.TextSecondary
+                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = "REVISÃO PREVENTIVA (CELTA 1.0 VHCE)",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF8E99A8)
+                AutomotiveButton(
+                    text = "Abrir no Maps",
+                    icon = Icons.Default.Map,
+                    onClick = { openMaps(context, parkedLocation) },
+                    modifier = Modifier.height(44.dp)
                 )
+            }
+        }
 
-                Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(AutomotiveSpacing.spacingMedium))
 
-                // Lista de Itens de Manutenção
-                LazyColumn(
-                    modifier = Modifier.height(160.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(items) { item ->
-                        MaintenanceRow(item, onReset = { onResetItem(item.id) })
-                    }
-                }
+        Text(
+            text = "ITENS DE REVISÃO PREVENTIVA",
+            style = AutomotiveTypography.LabelSmall,
+            color = AutomotiveColors.TextSecondary
+        )
 
-                Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(AutomotiveSpacing.spacingSmall))
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2430))
-                    ) {
-                        Text("Fechar")
-                    }
-                }
+        // 3. Lista de Itens de Manutenção
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.spacingSmall)
+        ) {
+            items.forEach { item ->
+                MaintenanceRow(item, onReset = { onResetItem(item.id) })
             }
         }
     }
@@ -212,17 +187,18 @@ fun MaintenanceDialog(
 @Composable
 private fun MaintenanceRow(item: MaintenanceItem, onReset: () -> Unit) {
     val barColor = when {
-        item.isOverdue -> Color(0xFFFF1744)
-        item.isDueSoon -> Color(0xFFFF9100)
-        else -> Color(0xFF00E676)
+        item.isOverdue -> AutomotiveColors.Error
+        item.isDueSoon -> AutomotiveColors.Warning
+        else -> AutomotiveColors.Success
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF181C26))
-            .padding(10.dp)
+            .clip(RoundedCornerShape(AutomotiveSpacing.radiusMedium))
+            .background(AutomotiveColors.BackgroundSecondary)
+            .border(1.dp, AutomotiveColors.CardBorder, RoundedCornerShape(AutomotiveSpacing.radiusMedium))
+            .padding(AutomotiveSpacing.spacingMedium)
     ) {
         Column {
             Row(
@@ -231,43 +207,51 @@ private fun MaintenanceRow(item: MaintenanceItem, onReset: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = item.iconEmoji, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = item.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text(text = item.iconEmoji, style = AutomotiveTypography.TitleMedium)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = item.name,
+                        style = AutomotiveTypography.BodyMedium,
+                        color = AutomotiveColors.TextPrimary
+                    )
                 }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = if (item.isOverdue) "VENCIDO!" else "Faltam ${item.remainingKm} km",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AutomotiveTypography.LabelSmall,
                         color = barColor
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Reset",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF00E5FF),
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0x2200E5FF))
+                            .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                            .background(AutomotiveColors.CyanAccent.copy(alpha = 0.15f))
                             .clickable { onReset() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "Reset",
+                            style = AutomotiveTypography.LabelSmall,
+                            color = AutomotiveColors.CyanAccent
+                        )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(6.dp))
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFF262C38))
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(AutomotiveColors.SurfaceVariant)
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(item.progress)
-                        .height(4.dp)
+                        .fillMaxWidth(item.progress.coerceIn(0f, 1f))
+                        .height(6.dp)
                         .background(barColor)
                 )
             }
@@ -276,7 +260,7 @@ private fun MaintenanceRow(item: MaintenanceItem, onReset: () -> Unit) {
 }
 
 private fun openMaps(context: Context, location: ParkedLocation?) {
-    val lat = location?.latitude ?: -3.1190 // Manaus default se não houver GPS
+    val lat = location?.latitude ?: -3.1190
     val lng = location?.longitude ?: -60.0217
     val uri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(Celta+Estacionado)")
     val intent = Intent(Intent.ACTION_VIEW, uri)

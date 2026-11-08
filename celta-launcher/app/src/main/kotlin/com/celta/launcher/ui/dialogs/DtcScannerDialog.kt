@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,119 +24,83 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.celta.launcher.model.DtcFault
 import com.celta.launcher.model.DtcSeverity
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveButton
+import com.celta.launcher.ui.designsystem.atoms.AutomotiveIcon
+import com.celta.launcher.ui.designsystem.templates.AutomotiveModalDialogTemplate
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveColors
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveSpacing
+import com.celta.launcher.ui.designsystem.tokens.AutomotiveTypography
 
+/**
+ * Diálogo modal de leitura e limpeza de falhas OBD2 (DTC).
+ * Refatorado com o template atômico veicular AutomotiveModalDialogTemplate.
+ */
 @Composable
 fun DtcScannerDialog(
     faults: List<DtcFault>,
     onClearFaults: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    AutomotiveModalDialogTemplate(
+        title = "Scanner de Injeção (DTC)",
+        subtitle = "Protocolo OBD2 Modo 03 / 07 - ECU Delphi Multec",
+        icon = Icons.Default.Warning,
+        iconTint = if (faults.isEmpty()) AutomotiveColors.Success else AutomotiveColors.Error,
+        badgeText = if (faults.isEmpty()) "0 FALHAS" else "${faults.size} CÓDIGO(S)",
+        badgeColor = if (faults.isEmpty()) AutomotiveColors.Success else AutomotiveColors.Error,
+        onDismiss = onDismiss,
+        actions = {
+            if (faults.isNotEmpty()) {
+                AutomotiveButton(
+                    text = "Apagar Falhas (Modo 04)",
+                    icon = Icons.Default.Delete,
+                    isWarning = true,
+                    onClick = onClearFaults
+                )
+            }
+        }
     ) {
-        Box(
-            modifier = Modifier
-                .width(620.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF141720))
-                .border(1.dp, Color(0xFF2B3342), RoundedCornerShape(20.dp))
-                .padding(20.dp)
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "⚡", fontSize = 20.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "SCANNER DE INJEÇÃO (DTC)",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White
-                        )
-                    }
-
+        if (faults.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = AutomotiveSpacing.spacingLarge)
+                    .clip(RoundedCornerShape(AutomotiveSpacing.radiusMedium))
+                    .background(AutomotiveColors.SurfaceVariant)
+                    .padding(AutomotiveSpacing.spacingLarge),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    AutomotiveIcon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "Sem falhas",
+                        tint = AutomotiveColors.Success,
+                        size = 40.dp
+                    )
+                    Spacer(modifier = Modifier.height(AutomotiveSpacing.spacingSmall))
                     Text(
-                        text = if (faults.isEmpty()) "0 FALHAS" else "${faults.size} CÓDIGO(S)",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (faults.isEmpty()) Color(0xFF00E676) else Color(0xFFFF1744),
-                        modifier = Modifier
-                            .background(if (faults.isEmpty()) Color(0x2200E676) else Color(0x22FF1744), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                        text = "Nenhuma falha ativa na injeção!",
+                        style = AutomotiveTypography.TitleMedium,
+                        color = AutomotiveColors.Success
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "ECU VHC-E operando perfeitamente dentro dos limites nominais.",
+                        style = AutomotiveTypography.BodySmall,
+                        color = AutomotiveColors.TextSecondary
                     )
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                if (faults.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(140.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF181C26)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = "✅", fontSize = 32.sp)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Nenhuma falha ativa na injeção!",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF00E676)
-                            )
-                            Text(
-                                text = "ECU operando dentro dos parâmetros de fábrica.",
-                                fontSize = 11.sp,
-                                color = Color(0xFF8E99A8)
-                            )
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.height(180.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(faults) { fault ->
-                            DtcFaultItem(fault)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                    ) {
-                        Text("Fechar")
-                    }
-                    if (faults.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Button(
-                            onClick = onClearFaults,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF1744))
-                        ) {
-                            Text("Apagar Falhas (Modo 04)", fontWeight = FontWeight.Bold)
-                        }
-                    }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.spacingSmall)
+            ) {
+                faults.forEach { fault ->
+                    DtcFaultItem(fault)
                 }
             }
         }
@@ -146,18 +110,18 @@ fun DtcScannerDialog(
 @Composable
 private fun DtcFaultItem(fault: DtcFault) {
     val severityColor = when (fault.severity) {
-        DtcSeverity.CRITICAL -> Color(0xFFFF1744)
-        DtcSeverity.MODERATE -> Color(0xFFFF9100)
-        DtcSeverity.LIGHT -> Color(0xFF00E5FF)
+        DtcSeverity.CRITICAL -> AutomotiveColors.Error
+        DtcSeverity.MODERATE -> AutomotiveColors.Warning
+        DtcSeverity.LIGHT -> AutomotiveColors.CyanAccent
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF191E2A))
-            .border(1.dp, severityColor.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-            .padding(12.dp)
+            .clip(RoundedCornerShape(AutomotiveSpacing.radiusMedium))
+            .background(AutomotiveColors.BackgroundSecondary)
+            .border(1.dp, severityColor.copy(alpha = 0.4f), RoundedCornerShape(AutomotiveSpacing.radiusMedium))
+            .padding(AutomotiveSpacing.spacingMedium)
     ) {
         Column {
             Row(
@@ -167,35 +131,39 @@ private fun DtcFaultItem(fault: DtcFault) {
             ) {
                 Text(
                     text = fault.code,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Black,
+                    style = AutomotiveTypography.TitleMedium,
                     fontFamily = FontFamily.Monospace,
                     color = severityColor
                 )
-                Text(
-                    text = fault.severity.label,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = severityColor
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(AutomotiveSpacing.radiusSmall))
+                        .background(severityColor.copy(alpha = 0.15f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = fault.severity.label,
+                        style = AutomotiveTypography.LabelSmall,
+                        color = severityColor
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = fault.title,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
+                text = fault.title,
+                style = AutomotiveTypography.BodyMedium,
+                color = AutomotiveColors.TextPrimary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
                 text = "• Sintoma: ${fault.description}",
-                fontSize = 11.sp,
-                color = Color(0xFFBAC5D4)
+                style = AutomotiveTypography.BodySmall,
+                color = AutomotiveColors.TextSecondary
             )
             Text(
                 text = "• Causa provável: ${fault.probableCause}",
-                fontSize = 11.sp,
-                color = Color(0xFFFFD600)
+                style = AutomotiveTypography.BodySmall,
+                color = AutomotiveColors.Warning
             )
         }
     }

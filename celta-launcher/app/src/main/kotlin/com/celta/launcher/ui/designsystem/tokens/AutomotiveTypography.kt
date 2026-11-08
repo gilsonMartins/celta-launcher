@@ -74,6 +74,12 @@ object AutomotiveTypography {
         color = AutomotiveColors.TextPrimary
     )
 
+    val BodyMedium = TextStyle(
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Normal,
+        fontFamily = FontFamily.SansSerif,
+        color = AutomotiveColors.TextPrimary
+    )
     val BodySmall = TextStyle(
         fontSize = 13.sp,
         fontWeight = FontWeight.Normal,
@@ -83,6 +89,19 @@ object AutomotiveTypography {
     val BodyExtraSmall = TextStyle(
         fontSize = 11.sp,
         fontWeight = FontWeight.Normal,
+        fontFamily = FontFamily.SansSerif,
+        color = AutomotiveColors.TextSecondary
+    )
+
+    val LabelLarge = TextStyle(
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Bold,
+        fontFamily = FontFamily.SansSerif,
+        color = AutomotiveColors.TextPrimary
+    )
+    val LabelSmall = TextStyle(
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
         fontFamily = FontFamily.SansSerif,
         color = AutomotiveColors.TextSecondary
     )
