@@ -117,6 +117,7 @@ class MainScreenViewModelTest : KoinTest {
             every { lastRecognizedText } returns MutableStateFlow("")
             every { showVisualFeedback } returns MutableStateFlow(false)
             every { microphonePreference } returns MutableStateFlow(0)
+            every { grammarEnabled } returns MutableStateFlow(true)
         }
         maintenanceManager = mockk(relaxed = true) {
             every { lastParkedLocation } returns null

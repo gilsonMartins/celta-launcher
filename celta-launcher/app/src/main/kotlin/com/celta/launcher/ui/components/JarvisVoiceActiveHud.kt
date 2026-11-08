@@ -59,6 +59,8 @@ fun JarvisVoiceActiveHud(
     onDismiss: () -> Unit,
     microphonePreference: Int,
     onSelectMicrophone: (Int) -> Unit,
+    grammarEnabled: Boolean,
+    onSetGrammarEnabled: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
@@ -294,6 +296,11 @@ fun JarvisVoiceActiveHud(
                             modifier = Modifier.clickable { onSelectMicrophone(index) }.padding(8.dp)
                         )
                     }
+                    Text(
+                        "Gramática: ${if (grammarEnabled) "restrita" else "livre"}",
+                        color = if (grammarEnabled) Color.Cyan else Color(0xFFFFD600),
+                        modifier = Modifier.clickable { onSetGrammarEnabled(!grammarEnabled) }.padding(8.dp)
+                    )
                 }
 
                 Row(
