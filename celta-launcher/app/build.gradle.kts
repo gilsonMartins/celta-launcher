@@ -87,7 +87,7 @@ dependencies {
   testImplementation(libs.mockk)
   testImplementation(libs.turbine)
   testImplementation(libs.koin.test)
-  testImplementation("org.json:json:20240303")
+  testImplementation("org.json:json:20260814")
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)
