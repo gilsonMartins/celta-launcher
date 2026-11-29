@@ -5,15 +5,17 @@
 [![Hardware](https://img.shields.io/badge/Hardware-ESP32_%2B_ELM327-orange.svg)](https://espressif.com)
 [![Voice](https://img.shields.io/badge/Voice-Vosk_Offline-purple.svg)](https://alphacephei.com/vosk/)
 
-Ecossistema completo de **Car Launcher automotivo com painel dinâmico/3D**, telemetria em tempo real via **OBD2/Linha K** e reconhecimento de voz offline, projetado especialmente para a central multimídia do **Chevrolet Celta 2010 Flex**.
+Ecossistema completo de **Car Launcher automotivo com painel dinâmico**, telemetria em tempo real via **OBD2/Linha K** e reconhecimento de voz offline, projetado especialmente para a central multimídia do **Chevrolet Celta 2010 Flex**.
+
+Versão atual: **1.2.0**. Esta versão prioriza o painel 2D leve, diagnóstico direto, dados de viagem/combustível persistidos e estados de telemetria honestos quando o hardware não está disponível.
 
 ---
 
 ## 📸 Demonstração da Interface
 
-| Painel Digital & Telemetria | Visualização 3D |
+| Painel Digital & Telemetria | Cena animada leve |
 |:---:|:---:|
-| ![Launcher Full](docs/screenshots/v1/launcher_full.png) | ![Launcher 3D](docs/screenshots/v1/launcher_3d.png) |
+| ![Launcher Full](docs/screenshots/v1/launcher_full.png) | ![Cena animada](docs/screenshots/cena-serra/celta-lottie-melhorado.png) |
 
 | Diagnóstico de Falhas (DTC) | Computador de Bordo / Trip |
 |:---:|:---:|
@@ -62,8 +64,8 @@ Muitas centrais multimídia Android universais bloqueiam o pareamento Bluetooth 
 * Gerenciador de conexão Bluetooth SPP com reconexão automática e pareamento com ELM327.
 * Parser e roteador serial JSON/AT para telemetria contínua.
 
-### 🌐 Estúdio & Modelagem 3D (`neoncar3d-studio/`)
-* Modelagem e renderização 3D do Celta com iluminação neon para o painel dinâmico.
+### 🎞️ Cena animada (`docs/screenshots/cena-serra/`)
+* Paisagem 2D otimizada para a central ADAK, com transições de horário e movimento leve.
 
 ---
 
