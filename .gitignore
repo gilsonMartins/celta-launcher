@@ -23,6 +23,9 @@ tools/*.zip
 tools/jarvis-voice/models/*.onnx
 tools/jarvis-voice/*.py
 
+# Scripts locais/experimentais (os scripts já rastreados permanecem no Git)
+scripts/
+
 # Node & Web temporários
 node_modules/
 dist/
