@@ -9,7 +9,7 @@ import sys
 import time
 import requests
 
-API_KEY = os.getenv("FISH_API_KEY", "sk-fish-k3hz3Ee6pvJHayhQjjmPB1AZ3dTWy2BiCofKIkD95fk")
+API_KEY = os.getenv("FISH_API_KEY")
 MODEL_ID = os.getenv("FISH_MODEL_ID", "a5b93aeddcc948c19ea04f0afe9d178c")
 API_URL = "https://api.fish.audio/v1/tts"
 
@@ -133,6 +133,11 @@ def synthesize_phrase(text: str, filename: str, retries: int = 3) -> bool:
     return False
 
 def main():
+    if not API_KEY:
+        print("Erro: defina FISH_API_KEY no ambiente antes de gerar os áudios.", file=sys.stderr)
+        print("Exemplo PowerShell: $env:FISH_API_KEY = \"<sua-chave>\"", file=sys.stderr)
+        return 2
+
     os.makedirs(OUT_DIR, exist_ok=True)
     print("=" * 60)
     print(f"Iniciando síntese Fish Audio TTS ({len(PHRASES)} frases)")
@@ -151,4 +156,4 @@ def main():
     print("=" * 60)
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
