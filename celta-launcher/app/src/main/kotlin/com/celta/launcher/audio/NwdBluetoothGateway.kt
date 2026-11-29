@@ -28,7 +28,6 @@ class NwdBluetoothGateway(context: Context) : BluetoothMusicGateway {
     private var bound = false
     private var registered = false
     @Volatile private var released = false
-    @Volatile private var activated = false
     @Volatile private var metadataRequested = false
     private var bindingFailed = false
 
@@ -57,7 +56,7 @@ class NwdBluetoothGateway(context: Context) : BluetoothMusicGateway {
                     title = intent.getStringExtra("extra_avrcp_id3_title").orEmpty()
                     artist = intent.getStringExtra("extra_avrcp_id3_artist").orEmpty()
                 }
-                ACTION_RELEASE -> { title = ""; artist = ""; activated = false; metadataRequested = false }
+                ACTION_RELEASE -> { title = ""; artist = ""; metadataRequested = false }
             }
         }
     }
@@ -102,7 +101,7 @@ class NwdBluetoothGateway(context: Context) : BluetoothMusicGateway {
             try {
                 val audioConnected = booleanCall(service, IS_A2DP_CONNECTED)
                 if (!audioConnected) {
-                    title = ""; artist = ""; activated = false; metadataRequested = false
+                    title = ""; artist = ""; metadataRequested = false
                     BluetoothMusicState(BluetoothMusicConnection.DISCONNECTED)
                 } else {
                     val controlsConnected = booleanCall(service, IS_AVRCP_CONNECTED)
@@ -130,18 +129,6 @@ class NwdBluetoothGateway(context: Context) : BluetoothMusicGateway {
         return withContext(Dispatchers.IO) {
             // Recheck at the point of use, including a disconnect after a UI update.
             if (!booleanCall(service, IS_A2DP_CONNECTED) || !booleanCall(service, IS_AVRCP_CONNECTED)) return@withContext false
-            if (command == BluetoothMusicCommand.PLAY && (!activated || booleanCall(service, IS_MUSIC_MUTED))) {
-                val opened = withContext(Dispatchers.Main.immediate) openPlayer@ {
-                    val launch = appContext.packageManager.getLaunchIntentForPackage(MUSIC_PACKAGE)
-                        ?: return@openPlayer false
-                    runCatching {
-                        // The factory player selects the MCU/DSP Bluetooth audio source.
-                        appContext.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.isSuccess
-                }
-                if (!opened) return@withContext false
-                activated = true
-            }
             if (!booleanCall(service, IS_A2DP_CONNECTED) || !booleanCall(service, IS_AVRCP_CONNECTED)) return@withContext false
             if (command == BluetoothMusicCommand.PLAY) transact(service, SET_MUSIC_MUTE, 0) { Unit }
             val nativeCommand = when (command) {
@@ -183,7 +170,7 @@ class NwdBluetoothGateway(context: Context) : BluetoothMusicGateway {
 
     private fun clearConnection() {
         binder = null
-        title = ""; artist = ""; activated = false; metadataRequested = false
+        title = ""; artist = ""; metadataRequested = false
     }
 
     private fun unbind() {
@@ -203,7 +190,6 @@ class NwdBluetoothGateway(context: Context) : BluetoothMusicGateway {
         const val TAG = "NwdBluetoothMusic"
         const val SERVICE_PACKAGE = "com.bt.bc03"
         const val SERVICE_CLASS = "com.bt.bc03.BTService"
-        const val MUSIC_PACKAGE = "com.nwd.bt.music"
         const val ACTION_ID3 = "com.bt.ACTION_AVRCP_MUSIC_ID3"
         const val ACTION_RELEASE = "com.bt.ACTION_A2DP_RELEASE"
         const val PLAY_CONTROL = 23

@@ -8,6 +8,8 @@ import com.celta.launcher.audio.JarvisClip
 import com.celta.launcher.audio.JarvisCommandRouter
 import com.celta.launcher.audio.JarvisVoiceManager
 import com.celta.launcher.audio.LocalMusicPlayer
+import com.celta.launcher.audio.BluetoothMusicGateway
+import com.celta.launcher.audio.BluetoothMusicPlayer
 import com.celta.launcher.audio.VoiceAssistantState
 import com.celta.launcher.data.MaintenanceItem
 import com.celta.launcher.data.ParkedLocation
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -80,8 +83,10 @@ class MainScreenViewModel(
     private val resetMaintenanceItemUseCase: ResetMaintenanceItemUseCase = ResetMaintenanceItemUseCase(maintenanceManager),
     private val resetTripUseCase: ResetTripUseCase = ResetTripUseCase(tripComputer),
     private val updateFuelPriceUseCase: UpdateFuelPriceUseCase = UpdateFuelPriceUseCase(maintenanceManager, tripComputer),
-    private val updateOdometerUseCase: UpdateOdometerUseCase = UpdateOdometerUseCase(maintenanceManager)
+    private val updateOdometerUseCase: UpdateOdometerUseCase = UpdateOdometerUseCase(maintenanceManager),
+    bluetoothGateway: BluetoothMusicGateway? = null
 ) : ViewModel(), JarvisActionListener {
+    private val bluetoothMusic = bluetoothGateway?.let { BluetoothMusicPlayer(it, viewModelScope) }
 
     private data class VoiceSnapshot(
         val state: VoiceAssistantState,
@@ -125,7 +130,7 @@ class MainScreenViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), _car3DConfig.value)
 
     // Diálogos interativos
-    private val _activeFaults = MutableStateFlow<List<DtcFault>>(DtcDatabase.getSampleFaults())
+    private val _activeFaults = MutableStateFlow<List<DtcFault>>(emptyList())
     val activeFaults: StateFlow<List<DtcFault>> = _activeFaults.asStateFlow()
 
     private val _showDtcDialog = MutableStateFlow(false)
@@ -198,13 +203,14 @@ class MainScreenViewModel(
             .onEach { settings.saveActiveTabName(it.name) }.launchIn(viewModelScope)
         repository.sourceMode.drop(1)
             .onEach { settings.saveSourceModeName(it.name) }.launchIn(viewModelScope)
-        tripComputer.tripData.drop(1).debounce(TRIP_PERSIST_DEBOUNCE_MS)
+        tripComputer.tripData.drop(1).conflate()
             .onEach {
                 maintenanceManager.saveTripDataAsync(it)
                 if (_odometerKm.value != maintenanceManager.currentOdometerKm) {
                     _odometerKm.value = maintenanceManager.currentOdometerKm
                     _maintenanceItems.value = getMaintenanceItems()
                 }
+                delay(TRIP_PERSIST_INTERVAL_MS)
             }.launchIn(viewModelScope)
 
         repository.connectionState.onEach { state ->
@@ -339,7 +345,12 @@ class MainScreenViewModel(
         )
     )
 
-    val musicUiState: StateFlow<MusicUiState> = combine(
+    val musicUiState: StateFlow<MusicUiState> = bluetoothMusic?.state?.let { state ->
+        combine(state, bluetoothMusic.feedback) { music, feedback ->
+            MusicUiState(isPlaying = music.isPlaying, bluetoothConnected = music.connected,
+                title = music.title, artist = music.artist, canControl = music.canControl, feedback = feedback)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MusicUiState())
+    } ?: combine(
         musicPlayer.tracks,
         musicPlayer.currentIndex,
         musicPlayer.isPlaying,
@@ -414,7 +425,7 @@ class MainScreenViewModel(
 
     fun clearFaults() {
         _activeFaults.value = emptyList()
-        audioAlertManager.play(JarvisClip.DTC_CLEARED)
+        audioAlertManager.speak("A limpeza de falhas não está disponível neste scanner.")
     }
 
     fun resetTrip() {
@@ -488,20 +499,20 @@ class MainScreenViewModel(
     }
 
     fun toggleMusic() {
-        musicPlayer.toggle()
+        bluetoothMusic?.toggle() ?: musicPlayer.toggle()
     }
 
     fun nextTrack() {
-        musicPlayer.next()
+        bluetoothMusic?.next() ?: musicPlayer.next()
     }
 
     fun previousTrack() {
-        musicPlayer.previous()
+        bluetoothMusic?.previous() ?: musicPlayer.previous()
     }
 
     fun refreshMusic() {
         viewModelScope.launch {
-            musicPlayer.refreshAsync()
+            if (bluetoothMusic != null) bluetoothMusic.refresh() else musicPlayer.refreshAsync()
         }
     }
 
@@ -569,12 +580,13 @@ class MainScreenViewModel(
         // Serviços são singletons Koin (ciclo de vida do processo); aqui só desacoplamos o VM.
         if (commandRouter.actionListener === this) commandRouter.actionListener = null
         voiceManager.stop()
+        bluetoothMusic?.release()
         musicPlayer.release()
     }
 
     private companion object {
         const val PERSIST_DEBOUNCE_MS = 500L
-        const val TRIP_PERSIST_DEBOUNCE_MS = 2000L
+        const val TRIP_PERSIST_INTERVAL_MS = 2000L
 
         /** "#RRGGBB" ou "#AARRGGBB" -> ARGB Long (Kotlin puro, sem android.graphics.Color). */
         fun parseArgbHex(hex: String): Long? {

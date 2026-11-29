@@ -17,6 +17,7 @@
 
 ### Prioridade alta
 
+- [ ] Revisar a paleta e explorar nova direção visual para a central ADAK; apresentar opções antes de implementar, verificar contraste e legibilidade, preservar diagnóstico, viagem e estados de telemetria e avaliar movimento e desempenho no hardware.
 - [ ] Adicionar testes de UI para 360dp, 412dp, tablet e resolução da central.
 - [ ] Cobrir exportação do snapshot com teste unitário do formato e campos obrigatórios.
 - [ ] Persistir histórico de snapshots e permitir limpar/exportar o histórico.

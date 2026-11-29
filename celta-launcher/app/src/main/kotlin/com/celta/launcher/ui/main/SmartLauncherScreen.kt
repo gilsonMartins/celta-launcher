@@ -37,6 +37,7 @@ import com.celta.launcher.R
 import com.celta.launcher.domain.SafeDrivingPolicy
 import com.celta.launcher.domain.TelemetrySourceMode
 import com.celta.launcher.model.VehicleTelemetry
+import com.celta.launcher.data.TripData
 import com.celta.launcher.ui.designsystem.organisms.AutomotiveTopBar
 import com.celta.launcher.ui.dialogs.AppDrawerDialog
 import com.celta.launcher.ui.designsystem.organisms.LauncherDock
@@ -50,6 +51,7 @@ import com.celta.launcher.ui.designsystem.tokens.AutomotiveColors
 import com.celta.launcher.ui.designsystem.tokens.AutomotiveSpacing
 import com.celta.launcher.ui.designsystem.tokens.WindowProfile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -57,6 +59,8 @@ import java.util.Locale
 fun SmartLauncherShell(
     telemetry: VehicleTelemetry,
     sourceMode: TelemetrySourceMode,
+    tripData: TripData,
+    fuelPrice: Float,
     activeTab: AppScreenTab,
     onSelectTab: (AppScreenTab) -> Unit,
     onToggleMode: () -> Unit,
@@ -75,8 +79,14 @@ fun SmartLauncherShell(
 ) {
     val context = LocalContext.current
     var showApps by remember { mutableStateOf(false) }
+    var showMusic by remember { mutableStateOf(false) }
     val demo = sourceMode == TelemetrySourceMode.MOCK_DEMO
     val safeDriving = SafeDrivingPolicy.isActive(telemetry)
+    LaunchedEffect(safeDriving) { if (safeDriving) showApps = false }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) { nowMs = System.currentTimeMillis(); delay(1000L) }
+    }
 
     BackHandler(enabled = activeTab != AppScreenTab.CLUSTER && !showApps) {
         onSelectTab(AppScreenTab.CLUSTER)
@@ -158,8 +168,13 @@ fun SmartLauncherShell(
 
         val clusterSlot: @Composable () -> Unit = {
             SpeedometerCard(
-                currentSpeedKmh = telemetry.speed?.toInt() ?: 0,
-                currentRpm = telemetry.rpm?.toInt() ?: 0,
+                currentSpeedKmh = telemetry.speed?.takeIf { telemetry.hasFreshReading() }?.toInt(),
+                currentRpm = telemetry.rpm?.takeIf { telemetry.hasFreshReading() }?.toInt() ?: 0,
+                tripData = tripData,
+                fuelPrice = fuelPrice,
+                instantaneousConsumption = telemetry.estimatedConsumptionKmPerL.takeIf { telemetry.hasFreshReading() && telemetry.tps != null && it > 0f },
+                demo = demo,
+                onOpenDiagnostics = { if (safeDriving) onBlockedAction() else onSelectTab(AppScreenTab.DIAGNOSTICS) },
                 compact = isCompact,
                 modifier = Modifier
                     .fillMaxSize()
@@ -172,16 +187,14 @@ fun SmartLauncherShell(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(20.dp))
-                    .clickable(enabled = !safeDriving) {
-                        if (safeDriving) onBlockedAction() else onSelectTab(AppScreenTab.GARAGE_3D)
+                    .clickable {
+                        if (safeDriving) onBlockedAction() else onSelectTab(AppScreenTab.DIAGNOSTICS)
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(R.drawable.celta_hero),
-                    contentDescription = "Celta Prata. Toque para informações do veículo",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
+                VehicleAnimation(
+                    moving = telemetry.status in setOf("ok", "demo") && telemetry.hasFreshReading(nowMs) && (telemetry.speed ?: 0f) > 0f,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }
@@ -190,23 +203,36 @@ fun SmartLauncherShell(
             val tracks = musicState.tracks
             val currentTrack = tracks.getOrNull(musicState.currentIndex)
             MediaPlaybackCard(
-                title = currentTrack?.title ?: "Música Bluetooth",
-                artist = currentTrack?.artist ?: if (musicState.bluetoothConnected) "Celular Conectado" else "Toque para Conectar",
+                title = musicState.title.ifBlank { currentTrack?.title ?: "Nenhuma faixa disponível" },
+                artist = musicState.artist.ifBlank { currentTrack?.artist ?: if (musicState.bluetoothConnected) "Celular conectado" else "Conecte o celular" },
                 isPlaying = musicState.isPlaying,
                 bluetoothConnected = musicState.bluetoothConnected,
                 onTogglePlay = onToggleMusic,
                 onPrevious = onPreviousTrack,
                 onNext = onNextTrack,
                 onRefresh = onRefreshMusic,
+                feedback = musicState.feedback,
                 compact = isCompact,
                 modifier = Modifier.fillMaxSize()
             )
         }
 
+        if (showMusic) {
+            Dialog(onDismissRequest = { showMusic = false }) {
+                Column(Modifier.fillMaxWidth().widthIn(max = 600.dp).clip(RoundedCornerShape(20.dp)).background(AutomotiveColors.Background).padding(20.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Música Bluetooth", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { showMusic = false }) { Text("Fechar") }
+                    }
+                    Box(Modifier.fillMaxWidth().heightIn(min = 250.dp)) { musicSlot() }
+                }
+            }
+        }
+
         val dockSlot: @Composable () -> Unit = {
             LauncherDock(
                 onOpenWaze = { openPackage(context, "com.waze") },
-                onOpenMusic = onToggleMusic,
+                onOpenMusic = { showMusic = true },
                 onOpenRadio = { openPackage(context, "com.nwd.radio") },
                 onOpenPhone = { openPackage(context, "com.nwd.android.phone") },
                 onOpenApps = { if (safeDriving) onBlockedAction() else showApps = true },
@@ -247,7 +273,7 @@ fun SmartLauncherShell(
                         centerVisualSlot = centerVisualSlot,
                         rightPanelSlot = musicSlot,
                         dockSlot = {
-                            Box(modifier = Modifier.fillMaxWidth().height(92.dp)) {
+                            Box(modifier = Modifier.fillMaxWidth().height(128.dp)) {
                                 dockSlot()
                             }
                         }
@@ -264,7 +290,7 @@ fun SmartLauncherShell(
                         sideDockSlot = {
                             LauncherDock(
                                 onOpenWaze = { openPackage(context, "com.waze") },
-                                onOpenMusic = onToggleMusic,
+                                onOpenMusic = { showMusic = true },
                                 onOpenRadio = { openPackage(context, "com.nwd.radio") },
                                 onOpenPhone = { openPackage(context, "com.nwd.android.phone") },
                                 onOpenApps = { if (safeDriving) onBlockedAction() else showApps = true },

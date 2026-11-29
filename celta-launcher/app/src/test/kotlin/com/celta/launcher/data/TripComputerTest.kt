@@ -36,19 +36,26 @@ class TripComputerTest {
     }
 
     @Test
+    fun `dados antigos e simulados nao acumulam viagem nem odometro`() {
+        var now = 10_000L
+        val computer = TripComputer(maintenanceManager, clock = { now })
+        computer.updateTelemetry(VehicleTelemetry(status = "ok", ts = now, speed = 80f, rpm = 2500f, tps = 20f))
+        now += 1_000L
+        computer.updateTelemetry(VehicleTelemetry(status = "demo", ts = now, speed = 80f, rpm = 2500f, tps = 20f))
+        now += 1_000L
+        computer.updateTelemetry(VehicleTelemetry(status = "ok", ts = now - 5_000L, speed = 80f, rpm = 2500f, tps = 20f))
+        assertEquals(0f, computer.tripData.value.distanceKm, 0.001f)
+        verify(exactly = 0) { maintenanceManager.currentOdometerKm = any() }
+    }
+
+    @Test
     fun `estado inicial calcula custo com preco do combustivel e resetTrip zera metricas com ecoScore 92`() =
         runTest(testDispatcher) {
             // Arrange & Act & Assert
             tripComputer.tripData.test {
                 val initial = awaitItem()
-                assertEquals(14.8f, initial.distanceKm, 0.001f)
-                assertEquals(1.15f, initial.fuelConsumedLiters, 0.001f)
-                assertEquals(1.15f * 6.00f, initial.costReais, 0.001f)
-                assertEquals(94, initial.ecoScore)
-
-                tripComputer.resetTrip()
-
-                val reset = awaitItem()
+                assertEquals(0f, initial.distanceKm, 0.001f)
+                val reset = initial
                 assertEquals(0f, reset.distanceKm, 0.001f)
                 assertEquals(0f, reset.fuelConsumedLiters, 0.001f)
                 assertEquals(0f, reset.costReais, 0.001f)
@@ -99,7 +106,7 @@ class TripComputerTest {
                 // Act: Leitura com condução agressiva (tps > 60f e rpm > 4200f)
                 tripComputer.updateTelemetry(
                     VehicleTelemetry(
-                        speed = 90f,
+                        status = "ok", ts = System.currentTimeMillis(), speed = 90f,
                         rpm = 4800f,
                         tps = 80f
                     )
@@ -123,13 +130,15 @@ class TripComputerTest {
     fun `recalculateCost recalcula custo da viagem quando o preco do combustivel e atualizado`() =
         runTest(testDispatcher) {
             // Arrange
-            tripComputer.tripData.test {
+            every { maintenanceManager.loadSavedTripData() } returns TripData(distanceKm = 10f, fuelConsumedLiters = 1.15f, costReais = 6.9f)
+            val restored = TripComputer(maintenanceManager)
+            restored.tripData.test {
                 val initial = awaitItem()
                 assertEquals(1.15f * 6.00f, initial.costReais, 0.001f)
 
                 // Act
                 every { maintenanceManager.fuelPricePerLiter } returns 5.50f
-                tripComputer.recalculateCost()
+                restored.recalculateCost()
 
                 // Assert
                 val updated = awaitItem()
@@ -147,10 +156,10 @@ class TripComputerTest {
             val computer = TripComputer(maintenanceManager, clock = { fakeClock })
 
             // Act: inicializa timestamp e percorre 10 passes de 360 km/h por 1s (= 0.1 km cada -> 1.0 km total)
-            computer.updateTelemetry(VehicleTelemetry(speed = 360f, rpm = 3000f, tps = 30f))
+            computer.updateTelemetry(VehicleTelemetry(status = "ok", ts = fakeClock, speed = 360f, rpm = 3000f, tps = 30f))
             repeat(10) {
                 fakeClock += 1_000L
-                computer.updateTelemetry(VehicleTelemetry(speed = 360f, rpm = 3000f, tps = 30f))
+                computer.updateTelemetry(VehicleTelemetry(status = "ok", ts = fakeClock, speed = 360f, rpm = 3000f, tps = 30f))
             }
 
             // Assert

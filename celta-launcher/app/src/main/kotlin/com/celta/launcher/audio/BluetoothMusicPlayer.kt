@@ -55,6 +55,8 @@ class BluetoothMusicPlayer(
     private var nextAutoplayAt = 0L
     private var autoplayDeadline = 0L
     private var released = false
+    private var pendingPlayback: Boolean? = null
+    private var pendingDeadline = 0L
 
     init {
         gateway.start()
@@ -81,6 +83,7 @@ class BluetoothMusicPlayer(
     }
 
     private fun request(command: BluetoothMusicCommand?): String {
+        if (pendingPlayback != null && (command == null || command == BluetoothMusicCommand.PLAY || command == BluetoothMusicCommand.PAUSE)) return _feedback.value
         // An explicit user action, especially Pause, cancels all automatic retries.
         autoplayPending = false
         val response = when {
@@ -102,7 +105,15 @@ class BluetoothMusicPlayer(
                     return@withLock
                 }
                 val action = command ?: if (state.value.isPlaying) BluetoothMusicCommand.PAUSE else BluetoothMusicCommand.PLAY
-                if (!send(action)) _feedback.value = "Não foi possível enviar o comando ao celular."
+                if (action == BluetoothMusicCommand.PAUSE || action == BluetoothMusicCommand.PLAY) {
+                    pendingPlayback = action == BluetoothMusicCommand.PLAY
+                    pendingDeadline = nowMs() + 4_000
+                    _feedback.value = if (pendingPlayback == true) "Iniciando música…" else "Pausando música…"
+                }
+                if (!send(action)) {
+                    pendingPlayback = null
+                    _feedback.value = "Não foi possível enviar o comando ao celular."
+                }
                 update()
             }
         }
@@ -126,10 +137,20 @@ class BluetoothMusicPlayer(
         }
         if (!latest.connected) {
             autoplayPending = false
+            pendingPlayback = null
             _feedback.value = ""
         } else if (latest.isPlaying && autoplayPending) {
             autoplayPending = false
             _feedback.value = ""
+        }
+        pendingPlayback?.let { target ->
+            if (latest.isPlaying == target) {
+                pendingPlayback = null
+                _feedback.value = if (target) "Reproduzindo" else "Pausado"
+            } else if (nowMs() >= pendingDeadline) {
+                pendingPlayback = null
+                _feedback.value = "O celular não confirmou o comando. Tente novamente."
+            }
         }
         _state.value = latest
     }

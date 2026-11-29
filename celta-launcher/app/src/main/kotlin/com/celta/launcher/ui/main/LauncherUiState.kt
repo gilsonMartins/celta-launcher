@@ -19,7 +19,11 @@ data class MusicUiState(
     val currentIndex: Int = -1,
     val isPlaying: Boolean = false,
     val bluetoothOutput: Boolean = false,
-    val bluetoothConnected: Boolean = false
+    val bluetoothConnected: Boolean = false,
+    val title: String = "",
+    val artist: String = "",
+    val canControl: Boolean = false,
+    val feedback: String = ""
 )
 
 @Immutable
@@ -30,7 +34,7 @@ data class LauncherUiState(
     val tripData: TripData = TripData(),
     val activeTab: AppScreenTab = AppScreenTab.CLUSTER,
     val car3DConfig: Car3DConfiguration = Car3DConfiguration(),
-    val activeFaults: List<DtcFault> = DtcDatabase.getSampleFaults(),
+    val activeFaults: List<DtcFault> = emptyList(),
     val maintenanceItems: List<MaintenanceItem> = emptyList(),
     val odometerKm: Int = 142500,
     val fuelPricePerLiter: Float = 5.89f,

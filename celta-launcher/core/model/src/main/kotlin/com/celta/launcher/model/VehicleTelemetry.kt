@@ -74,8 +74,9 @@ data class VehicleTelemetry(
     val estimatedConsumptionKmPerL: Float get() {
         val s = speed ?: 0f
         val r = rpm ?: 0f
+        val throttle = tps ?: return 0f
         if (s < 5f || r < 500f) return 0f
-        val baseLitersPerHour = 0.8f + (r / 6000f) * 6.5f * ((tps ?: 20f) / 100f)
+        val baseLitersPerHour = 0.8f + (r / 6000f) * 6.5f * (throttle / 100f)
         return (s / baseLitersPerHour).coerceIn(4f, 22f)
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -78,6 +79,7 @@ fun AutomotiveModalDialogTemplate(
                 modifier = modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth(0.94f)
+                    .fillMaxHeight(0.9f)
                     .clip(RoundedCornerShape(AutomotiveSpacing.radiusLarge))
                     .background(AutomotiveColors.BackgroundSecondary)
                     .border(
@@ -182,7 +184,7 @@ fun AutomotiveModalDialogTemplate(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 480.dp)
+                        .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
                 ) {
                     content()

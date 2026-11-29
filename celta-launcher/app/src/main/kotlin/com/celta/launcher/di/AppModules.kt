@@ -4,6 +4,7 @@ import com.celta.launcher.audio.AudioAlertManager
 import com.celta.launcher.audio.JarvisCommandRouter
 import com.celta.launcher.audio.JarvisVoiceManager
 import com.celta.launcher.audio.LocalMusicPlayer
+import com.celta.launcher.audio.NwdBluetoothGateway
 import com.celta.launcher.audio.SpeechRecognitionSource
 import com.celta.launcher.audio.VoskSpeechDataSource
 import com.celta.launcher.data.DefaultTelemetryRepository
@@ -66,9 +67,12 @@ val dataModule = module {
             parser = get(),
             scope = get(named(APP_SCOPE)),
             defaultDispatcher = get(named(DISPATCHER_DEFAULT)),
-            initialMode = TelemetrySourceMode.USB_SERIAL
+            initialMode = TelemetrySourceMode.USB_SERIAL,
+            saveReading = { get<com.celta.launcher.data.TelemetryHistory>().save(it) }
         )
     } binds arrayOf(TelemetryRepository::class, TelemetrySimulator::class)
+
+    single { com.celta.launcher.data.TelemetryHistory(androidContext()) }
 
     single { MaintenanceManager(androidContext(), get(named(DISPATCHER_IO))) } binds arrayOf(
         MaintenanceManager::class,
@@ -126,7 +130,8 @@ val presentationModule = module {
             resetMaintenanceItemUseCase = get(),
             resetTripUseCase = get(),
             updateFuelPriceUseCase = get(),
-            updateOdometerUseCase = get()
+            updateOdometerUseCase = get(),
+            bluetoothGateway = NwdBluetoothGateway(androidContext())
         )
     }
 }

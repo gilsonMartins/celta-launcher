@@ -63,12 +63,12 @@ fun DiagnosticsFuelScreen(
             ) {
                 FuelQualityCard(
                     telemetry = telemetry,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
+                    modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                 )
                 EngineVhcHealthCard(
                     telemetry = telemetry,
                     tripData = tripData,
-                    modifier = Modifier.weight(1.05f).fillMaxHeight()
+                    modifier = Modifier.weight(1.05f).fillMaxHeight().verticalScroll(rememberScrollState())
                 )
                 ToolsAndSimulationCard(
                     activeFaultCount = activeFaultCount,
@@ -81,7 +81,7 @@ fun DiagnosticsFuelScreen(
                     onTriggerNoResponse = onTriggerNoResponse,
                     onExportDiagnostics = onExportDiagnostics,
                     onTestVoice = onTestVoice,
-                    modifier = Modifier.weight(0.95f).fillMaxHeight()
+                    modifier = Modifier.weight(0.95f).fillMaxHeight().verticalScroll(rememberScrollState())
                 )
             }
         } else {
@@ -125,11 +125,12 @@ private fun FuelQualityCard(
     telemetry: VehicleTelemetry,
     modifier: Modifier = Modifier
 ) {
+    val fresh = telemetry.hasFreshReading()
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(AutomotiveColors.Surface)
-            .border(1.dp, telemetry.fuelQuality.color.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            .border(1.dp, AutomotiveColors.CardBorder, RoundedCornerShape(16.dp))
             .padding(AutomotiveSpacing.md),
         verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.sm)
     ) {
@@ -144,59 +145,30 @@ private fun FuelQualityCard(
                 size = AutomotiveIconSize.COMPACT
             )
             Text(
-                text = "QUALIDADE DO COMBUSTÍVEL",
+                text = "CORREÇÃO DA MISTURA",
                 style = AutomotiveTypography.TitleSmall,
                 color = AutomotiveColors.Mint
             )
         }
 
         Text(
-            text = telemetry.fuelQuality.label,
+            text = if (fresh && telemetry.ltft != null) "LTFT disponível" else "Leitura indisponível",
             style = AutomotiveTypography.TitleMedium,
-            color = telemetry.fuelQuality.color
+            color = AutomotiveColors.Mint
         )
         Text(
-            text = telemetry.fuelQuality.description,
+            text = "Correções de mistura não identificam a qualidade do combustível.",
             style = AutomotiveTypography.BodySmall,
             color = AutomotiveColors.TextSecondary
         )
 
-        // Barra de Saúde da Mistura
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Saúde da Mistura", style = AutomotiveTypography.BodySmall)
-                Text(
-                    text = "${telemetry.fuelHealthPercent}%",
-                    style = AutomotiveTypography.BodySmall.copy(fontWeight = FontWeight.Bold),
-                    color = telemetry.fuelQuality.color
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(AutomotiveColors.SurfaceVariant)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(telemetry.fuelHealthPercent / 100f)
-                        .fillMaxHeight()
-                        .background(telemetry.fuelQuality.color)
-                )
-            }
-        }
-
         Spacer(modifier = Modifier.height(2.dp))
 
         // Métricas de Injeção
-        DiagMetricRow("Ajuste Longo Prazo (LTFT)", String.format("%+.1f%%", telemetry.displayLtft), telemetry.fuelQuality.color)
-        DiagMetricRow("Ajuste Curto Prazo (STFT)", String.format("%+.1f%%", telemetry.stft ?: 0f), AutomotiveColors.Blue)
-        DiagMetricRow("Relação Ar/Combustível", String.format("%.1f:1", telemetry.displayAfr), AutomotiveColors.TextPrimary)
-        DiagMetricRow("Consumo Instantâneo", String.format("%.1f km/L", telemetry.estimatedConsumptionKmPerL), AutomotiveColors.Mint)
+        DiagMetricRow("Ajuste Longo Prazo (LTFT)", telemetry.ltft?.takeIf { fresh }?.let { String.format("%+.1f%%", it) } ?: "—", AutomotiveColors.Mint)
+        DiagMetricRow("Ajuste Curto Prazo (STFT)", telemetry.stft?.takeIf { fresh }?.let { String.format("%+.1f%%", it) } ?: "—", AutomotiveColors.Blue)
+        DiagMetricRow("Relação Ar/Combustível", telemetry.afr?.takeIf { fresh }?.let { String.format("%.1f:1", it) } ?: "—", AutomotiveColors.TextPrimary)
+        DiagMetricRow("Consumo instantâneo estimado", telemetry.estimatedConsumptionKmPerL.takeIf { fresh && telemetry.tps != null && it > 0f }?.let { String.format("%.1f km/L", it) } ?: "—", AutomotiveColors.Mint)
     }
 }
 
@@ -206,9 +178,10 @@ private fun EngineVhcHealthCard(
     tripData: TripData,
     modifier: Modifier = Modifier
 ) {
+    val fresh = telemetry.hasFreshReading()
     val tempColor = when {
-        telemetry.isOverheatingCritical -> AutomotiveColors.Red
-        telemetry.isOverheatingWarning -> AutomotiveColors.Amber
+        fresh && telemetry.isOverheatingCritical -> AutomotiveColors.Red
+        fresh && telemetry.isOverheatingWarning -> AutomotiveColors.Amber
         else -> AutomotiveColors.Mint
     }
 
@@ -246,14 +219,14 @@ private fun EngineVhcHealthCard(
                 )
             }
             Text(
-                text = "${telemetry.displayCoolant}°C",
+                text = telemetry.coolant?.takeIf { fresh }?.let { "${it.toInt()}°C" } ?: "— °C",
                 style = AutomotiveTypography.TitleMedium.copy(fontWeight = FontWeight.Black),
                 color = tempColor
             )
         }
 
         Text(
-            text = if (telemetry.isOverheating) "ALERTA TÉRMICO!" else "Faixa Nominal Operacional (82-92°C)",
+            text = if (!fresh || telemetry.coolant == null) "Temperatura indisponível" else if (telemetry.isOverheating) "ALERTA TÉRMICO!" else "Temperatura recebida",
             style = AutomotiveTypography.BodySmall,
             color = tempColor
         )
@@ -262,27 +235,27 @@ private fun EngineVhcHealthCard(
 
         DiagMetricRow(
             label = "Bateria / Alternador",
-            value = String.format("%.1f V", telemetry.displayVoltage),
+            value = telemetry.volt?.takeIf { fresh }?.let { String.format("%.1f V", it) } ?: "—",
             valueColor = if (telemetry.isBatteryLow) AutomotiveColors.Red else AutomotiveColors.Mint
         )
         DiagMetricRow(
             label = "Acelerador (TPS)",
-            value = String.format("%.0f%%", telemetry.displayThrottle),
+            value = telemetry.tps?.takeIf { fresh }?.let { String.format("%.0f%%", it) } ?: "—",
             valueColor = AutomotiveColors.Blue
         )
         DiagMetricRow(
             label = "Avanço Ignição",
-            value = String.format("%.1f°", telemetry.timing ?: 12f),
+            value = telemetry.timing?.takeIf { fresh }?.let { String.format("%.1f°", it) } ?: "—",
             valueColor = AutomotiveColors.TextPrimary
         )
         DiagMetricRow(
             label = "Temp. Ar (IAT)",
-            value = String.format("%.0f°C", telemetry.iat ?: 34f),
+            value = telemetry.iat?.takeIf { fresh }?.let { String.format("%.0f°C", it) } ?: "—",
             valueColor = AutomotiveColors.TextSecondary
         )
         DiagMetricRow(
-            label = "Custo da Viagem",
-            value = String.format("R$ %.2f (%.1f km)", tripData.costReais, tripData.distanceKm),
+            label = "Custo estimado da viagem",
+            value = if (tripData.fuelConsumedLiters > 0f && tripData.costReais > 0f) String.format("R$ %.2f (%.1f km)", tripData.costReais, tripData.distanceKm) else "—",
             valueColor = AutomotiveColors.Mint
         )
     }
@@ -328,8 +301,8 @@ private fun ToolsAndSimulationCard(
         }
 
         DiagActionRowButton(
-            title = "Scanner de Falhas DTC ($activeFaultCount)",
-            subtitle = "Diagnóstico e limpeza ISO 9141-2",
+            title = "Scanner de falhas DTC",
+            subtitle = "Leitura e limpeza indisponíveis neste firmware",
             accentColor = if (activeFaultCount > 0) AutomotiveColors.Amber else AutomotiveColors.Mint,
             icon = Icons.Rounded.Warning,
             onClick = onOpenDtc

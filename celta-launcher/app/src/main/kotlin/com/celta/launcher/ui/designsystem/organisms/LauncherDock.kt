@@ -23,12 +23,12 @@ fun LauncherDock(
     vertical: Boolean = false
 ) {
     val items = listOf(
-        Triple("Waze", Icons.Rounded.Navigation, Color(0xFF00A8CE)) to onOpenWaze,
-        Triple("Música", Icons.Rounded.MusicNote, Color(0xFFA535C1)) to onOpenMusic,
-        Triple("Rádio", Icons.Rounded.Radio, Color(0xFFE87B17)) to onOpenRadio,
-        Triple("Telefone", Icons.Rounded.Phone, Color(0xFF16AB59)) to onOpenPhone,
-        Triple("Apps", Icons.Rounded.Apps, Color(0xFF1F354D)) to onOpenApps,
-        Triple("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF28243D)) to onOpenJarvis
+        Triple("Waze", Icons.Rounded.Navigation, Color(0xFF397D9C)) to onOpenWaze,
+        Triple("Música", Icons.Rounded.MusicNote, Color(0xFF20282D)) to onOpenMusic,
+        Triple("Rádio", Icons.Rounded.Radio, Color(0xFF20282D)) to onOpenRadio,
+        Triple("Telefone", Icons.Rounded.Phone, Color(0xFF20282D)) to onOpenPhone,
+        Triple("Apps", Icons.Rounded.Apps, Color(0xFF20282D)) to onOpenApps,
+        Triple("Jarvis", Icons.Rounded.GraphicEq, Color(0xFF20282D)) to onOpenJarvis
     )
 
     if (vertical) {

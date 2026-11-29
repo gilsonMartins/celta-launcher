@@ -29,7 +29,8 @@ class DefaultTelemetryRepository(
     scope: CoroutineScope,
     private val defaultDispatcher: CoroutineDispatcher,
     initialMode: TelemetrySourceMode = TelemetrySourceMode.USB_SERIAL,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val saveReading: suspend (VehicleTelemetry) -> Unit = {}
 ) : TelemetryRepository, TelemetrySimulator {
 
     private val _telemetry = MutableStateFlow(VehicleTelemetry(status = "demo"))
@@ -57,7 +58,16 @@ class DefaultTelemetryRepository(
                     TelemetrySourceMode.USB_SERIAL -> {
                         _telemetry.value = VehicleTelemetry(status = "waiting_usb")
                         _connectionState.value = TelemetryConnectionState.WAITING_SCANNER
-                        serialTelemetry().collect { _telemetry.value = it }
+                        var lastSaved = 0L
+                        serialTelemetry().collect {
+                            _telemetry.value = it
+                            if (it.status == "ok" && it.hasAnyReading && clock() - lastSaved >= 10_000L) {
+                                try { saveReading(it) } catch (e: android.database.SQLException) {
+                                    android.util.Log.e("TelemetryRepository", "Falha ao salvar leitura", e)
+                                }
+                                lastSaved = clock()
+                            }
+                        }
                     }
                 }
             }

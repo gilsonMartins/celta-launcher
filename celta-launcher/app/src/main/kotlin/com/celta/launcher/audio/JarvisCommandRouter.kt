@@ -161,10 +161,7 @@ class JarvisCommandRouter(
 
             // --- 6. DIÁLOGOS E LEITURAS ESPECÍFICAS ---
             clean.contains("limpar falha") || clean.contains("apagar erro") || clean.contains("apagar falha") -> {
-                requestConfirmation("Confirma apagar os códigos de falha?", {
-                    actionListener?.onClearFaults()
-                    speakAndRespond("Códigos de falhas apagados com sucesso.")
-                })
+                speakAndRespond("A limpeza de falhas não está disponível neste scanner.")
                 true
             }
             clean.contains("zerar viagem") || clean.contains("resetar viagem") -> {
@@ -428,9 +425,7 @@ class JarvisCommandRouter(
     }
 
     private fun handleFuelQuery(t: VehicleTelemetry) {
-        val quality = t.fuelQuality.label
-        val health = t.fuelHealthPercent
-        speakAndRespond("Combustível analisado: $quality, índice de qualidade em $health por cento.")
+        speakAndRespond("Não é possível determinar a qualidade do combustível com os dados disponíveis.")
     }
 
     private fun handleFullStatusQuery(t: VehicleTelemetry) {

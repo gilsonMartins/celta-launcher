@@ -46,14 +46,14 @@ fun DtcScannerDialog(
 ) {
     AutomotiveModalDialogTemplate(
         title = "Scanner de Injeção (DTC)",
-        subtitle = "Protocolo OBD2 Modo 03 / 07 - ECU Delphi Multec",
+        subtitle = "Leitura de códigos não disponível neste firmware",
         icon = Icons.Default.Warning,
         iconTint = if (faults.isEmpty()) AutomotiveColors.Success else AutomotiveColors.Error,
-        badgeText = if (faults.isEmpty()) "0 FALHAS" else "${faults.size} CÓDIGO(S)",
-        badgeColor = if (faults.isEmpty()) AutomotiveColors.Success else AutomotiveColors.Error,
+        badgeText = "INDISPONÍVEL",
+        badgeColor = AutomotiveColors.Warning,
         onDismiss = onDismiss,
         actions = {
-            if (faults.isNotEmpty()) {
+            if (false && faults.isNotEmpty()) {
                 AutomotiveButton(
                     text = "Apagar Falhas (Modo 04)",
                     icon = Icons.Default.Delete,
@@ -75,20 +75,20 @@ fun DtcScannerDialog(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     AutomotiveIcon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Sem falhas",
-                        tint = AutomotiveColors.Success,
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = "Leitura indisponível",
+                        tint = AutomotiveColors.Warning,
                         size = 40.dp
                     )
                     Spacer(modifier = Modifier.height(AutomotiveSpacing.spacingSmall))
                     Text(
-                        text = "Nenhuma falha ativa na injeção!",
+                        text = "Códigos de falha indisponíveis",
                         style = AutomotiveTypography.TitleMedium,
-                        color = AutomotiveColors.Success
+                        color = AutomotiveColors.Warning
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "ECU VHC-E operando perfeitamente dentro dos limites nominais.",
+                        text = "O firmware atual não lê nem apaga códigos da ECU. Isso não indica ausência de falhas.",
                         style = AutomotiveTypography.BodySmall,
                         color = AutomotiveColors.TextSecondary
                     )

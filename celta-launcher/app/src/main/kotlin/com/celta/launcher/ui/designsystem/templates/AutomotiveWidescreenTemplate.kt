@@ -36,10 +36,10 @@ fun AutomotiveWidescreenTemplate(
             Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 clusterSlot()
             }
-            Box(modifier = Modifier.weight(1.3f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.weight(2f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 centerVisualSlot()
             }
-            Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.weight(0.95f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 rightPanelSlot()
             }
         }
