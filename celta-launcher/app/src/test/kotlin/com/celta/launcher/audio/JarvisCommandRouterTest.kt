@@ -173,53 +173,14 @@ class JarvisCommandRouterTest {
     }
 
     @Test
-    fun `fluxo de confirmacao em duas etapas executa onClearFaults ao confirmar com sim`() =
+    fun `Jarvis informa que a limpeza de falhas nao esta disponivel`() =
         runTest(testDispatcher) {
-            // Arrange & Act & Assert
             router.lastAssistantResponse.test {
                 assertEquals("Jarvis pronto para comandos de voz.", awaitItem())
-
-                // Etapa 1: Solicita limpeza de falhas -> pede confirmação
-                val requested = router.processCommand("limpar falhas")
-                assertTrue(requested)
-                assertTrue(router.hasPendingConfirmation())
-                assertEquals(
-                    "Confirma apagar os códigos de falha? Diga sim para confirmar ou não para cancelar.",
-                    awaitItem()
-                )
-                verify(exactly = 0) { actionListener.onClearFaults() }
-
-                // Etapa 2: Confirma com "sim" -> executa onClearFaults()
-                val confirmed = router.processCommand("sim")
-                assertTrue(confirmed)
+                assertTrue(router.processCommand("limpar falhas"))
+                assertEquals("A limpeza de falhas não está disponível neste scanner.", awaitItem())
                 assertFalse(router.hasPendingConfirmation())
-                assertEquals("Códigos de falhas apagados com sucesso.", awaitItem())
-                verify(exactly = 1) { actionListener.onClearFaults() }
-
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `fluxo de confirmacao em duas etapas cancela operacao ao responder nao`() =
-        runTest(testDispatcher) {
-            // Arrange & Act & Assert
-            router.lastAssistantResponse.test {
-                assertEquals("Jarvis pronto para comandos de voz.", awaitItem())
-
-                router.processCommand("apagar falha")
-                assertTrue(router.hasPendingConfirmation())
-                assertEquals(
-                    "Confirma apagar os códigos de falha? Diga sim para confirmar ou não para cancelar.",
-                    awaitItem()
-                )
-
-                val cancelled = router.processCommand("não")
-                assertTrue(cancelled)
-                assertFalse(router.hasPendingConfirmation())
-                assertEquals("Ação cancelada.", awaitItem())
                 verify(exactly = 0) { actionListener.onClearFaults() }
-
                 cancelAndIgnoreRemainingEvents()
             }
         }

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prévia da animação do Celta</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#0c1218;color:#edf5f8;font:15px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}
+  main{width:min(100%,624px)} header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px} h1{font-size:18px;margin:0} small,p{color:#aabdc9}
+  canvas{display:block;width:100%;height:auto;aspect-ratio:624/489;border-radius:16px;background:#162938}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px} button{border:1px solid #455e6b;background:#182630;color:#dce9f0;border-radius:8px;padding:9px 13px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#76c9e7;color:#10232c;border-color:#76c9e7}p{font-size:13px;line-height:1.5;margin:12px 0}
+.no-painel,.no-painel body,.no-painel main{width:100%;height:100%;min-height:0;margin:0;padding:0}
+.no-painel body{display:block;background:transparent}
+.no-painel header,.no-painel .controls,.no-painel p{display:none}
+.no-painel canvas{width:100%;height:100%}
+</style></head><body><main>
+<header><h1>Animação do Celta</h1><small>Prévia · 624 × 489</small></header>
+<canvas id="scene" width="624" height="489" aria-label="Celta em uma estrada ilustrada"></canvas>
+<div class="controls" role="group" aria-label="Estado da animação"><button id="motion" aria-pressed="true">Em movimento</button><button data-time="manha">Manhã</button><button data-time="tarde">Tarde</button><button data-time="noite" aria-pressed="true">Noite</button></div>
+<p>Exemplo visual: os comandos apenas simulam o movimento e o horário; não usam dados do carro.</p>
+</main><script src="cena-serra-celta.js"></script></body></html>

@@ -2,17 +2,16 @@ package com.celta.launcher.domain
 
 import com.celta.launcher.model.VehicleTelemetry
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SafeDrivingPolicyTest {
     private val now = 100_000L
 
     @Test
-    fun `ativa no limite com leitura recente`() {
+    fun `não bloqueia navegação no antigo limite com leitura recente`() {
         val telemetry = VehicleTelemetry(speed = 10f, ts = now)
 
-        assertTrue(SafeDrivingPolicy.isActive(telemetry, nowMs = now))
+        assertFalse(SafeDrivingPolicy.isActive(telemetry, nowMs = now))
     }
 
     @Test

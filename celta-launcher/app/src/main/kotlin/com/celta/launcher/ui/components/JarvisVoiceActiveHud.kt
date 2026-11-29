@@ -333,12 +333,10 @@ fun JarvisVoiceActiveHud(
 
                 // Linha de Pílulas de Comandos Rápidos com rolagem horizontal
                 val quickPills = listOf(
-                    Triple("Giro 360°", "girar carro", Icons.AutoMirrored.Rounded.RotateRight),
                     Triple("Temperatura", "temperatura", Icons.Rounded.Thermostat),
                     Triple("Bateria", "bateria", Icons.Rounded.BatteryStd),
                     Triple("Waze", "abrir waze", Icons.Rounded.Navigation),
                     Triple("Tocar música", "tocar musica", Icons.Rounded.MusicNote),
-                    Triple("Garagem 3D", "abrir garagem", Icons.Rounded.Build),
                     Triple("Cluster", "abrir cluster", Icons.Rounded.Home),
                     Triple("Diagnóstico", "abrir diagnostico", Icons.Rounded.Assessment),
                     Triple("Limpar falhas", "limpar falhas", Icons.Rounded.DeleteSweep)

@@ -74,6 +74,7 @@ dependencies {
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.material3)
+  implementation("com.airbnb.android:lottie-compose:6.6.7")
   implementation("androidx.compose.material:material-icons-extended:1.7.8")
   // Tooling
   debugImplementation(libs.androidx.compose.ui.tooling)

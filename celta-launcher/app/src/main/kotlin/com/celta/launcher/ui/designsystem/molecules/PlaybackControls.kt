@@ -51,7 +51,7 @@ fun PlaybackControls(
         }
 
         // Play / Pause Principal
-        val playBtnSize = if (compact) 44.dp else 52.dp
+        val playBtnSize = if (compact) 44.dp else 56.dp
         AutomotiveTouchTarget(
             onClick = onTogglePlay,
             enabled = enabled,

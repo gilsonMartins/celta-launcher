@@ -57,7 +57,6 @@ class EvaluateTelemetryAlertsUseCase(
             }
         }
         tel.coolant?.let { add(TelemetryAlert.Coolant(it)) }
-        if (tel.fuelQuality == FuelQualityStatus.ADULTERATED) add(TelemetryAlert.AdulteratedFuel(tel.displayLtft))
         val volt = tel.volt ?: 12f
         if (tel.isEngineRunning && volt < ALTERNATOR_MIN_V) add(TelemetryAlert.AlternatorFailure(volt))
     }

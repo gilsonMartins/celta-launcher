@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.sp
 object AutomotiveTypography {
     // Widescreen / Padrão
     val SpeedometerStandard = TextStyle(
-        fontSize = 68.sp,
+        fontSize = 86.sp,
         fontWeight = FontWeight.Black,
         fontFamily = FontFamily.SansSerif,
         color = AutomotiveColors.TextPrimary
@@ -107,8 +107,8 @@ object AutomotiveTypography {
     )
 
     val DockLabel = TextStyle(
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
+        fontSize = 17.sp,
+        fontWeight = FontWeight.SemiBold,
         fontFamily = FontFamily.SansSerif,
         color = AutomotiveColors.TextPrimary
     )

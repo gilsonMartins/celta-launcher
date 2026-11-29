@@ -216,7 +216,7 @@ class MainScreenViewModelTest : KoinTest {
     }
 
     @Test
-    fun `EvaluateTelemetryAlertsUseCase detecta superaquecimento combustivel adulterado e falha no alternador`() {
+    fun `EvaluateTelemetryAlertsUseCase alerta sobre motor e alternador sem deduzir adulteracao pelo LTFT`() {
         // Arrange
         val useCase = EvaluateTelemetryAlertsUseCase { 20_000L }
         val criticalReading = VehicleTelemetry(
@@ -233,7 +233,7 @@ class MainScreenViewModelTest : KoinTest {
 
         // Assert
         assertTrue(alerts.contains(TelemetryAlert.Coolant(99f)))
-        assertTrue(alerts.contains(TelemetryAlert.AdulteratedFuel(22.5f)))
+        assertTrue(alerts.none { it is TelemetryAlert.AdulteratedFuel })
         assertTrue(alerts.contains(TelemetryAlert.AlternatorFailure(11.2f)))
     }
 

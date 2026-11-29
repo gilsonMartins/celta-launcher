@@ -42,6 +42,7 @@ fun VehicleInfoScreen(
             .padding(AutomotiveSpacing.sm)
     ) {
         val isLandscape = maxWidth > maxHeight
+        val reading = if (telemetry.hasFreshReading()) telemetry else VehicleTelemetry(status = telemetry.status)
 
         Column(
             modifier = Modifier
@@ -105,23 +106,23 @@ fun VehicleInfoScreen(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.md)
                     ) {
-                        EngineHealthCard(telemetry)
-                        InjectionCard(telemetry)
+                        EngineHealthCard(reading)
+                        InjectionCard(reading)
                     }
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(AutomotiveSpacing.md)
                     ) {
-                        ElectricalHealthCard(telemetry)
-                        SensorsSummaryCard(telemetry)
+                        ElectricalHealthCard(reading)
+                        SensorsSummaryCard(reading)
                     }
                 }
             } else {
                 // Layout em 1 coluna para Retrato (Smartphone Vertical)
-                EngineHealthCard(telemetry)
-                ElectricalHealthCard(telemetry)
-                InjectionCard(telemetry)
-                SensorsSummaryCard(telemetry)
+                EngineHealthCard(reading)
+                ElectricalHealthCard(reading)
+                InjectionCard(reading)
+                SensorsSummaryCard(reading)
             }
         }
     }
@@ -146,19 +147,19 @@ private fun EngineHealthCard(telemetry: VehicleTelemetry) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (telemetry.isOverheating) "ALERTA: SUPERAQUECIMENTO!" else "Faixa Nominal Operacional (82-92°C)",
+                text = if (telemetry.coolant == null) "Temperatura indisponível" else if (telemetry.isOverheating) "ALERTA: SUPERAQUECIMENTO!" else "Temperatura recebida",
                 style = AutomotiveTypography.BodySmall,
                 color = tempColor
             )
             Text(
-                text = "${telemetry.displayCoolant}°C",
+                text = telemetry.coolant?.let { "${it.toInt()}°C" } ?: "— °C",
                 style = AutomotiveTypography.TitleMedium.copy(fontWeight = FontWeight.Black),
                 color = tempColor
             )
         }
 
         // Barra de Temperatura
-        val progress = ((telemetry.coolant ?: 88f) / 120f).coerceIn(0f, 1f)
+        val progress = ((telemetry.coolant ?: 0f) / 120f).coerceIn(0f, 1f)
         LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier
@@ -219,7 +220,7 @@ private fun ElectricalHealthCard(telemetry: VehicleTelemetry) {
         )
         InfoDataRow(
             label = "Status do Alternador",
-            value = if (isCharging) "Carga Nominal (13.5V - 14.5V)" else "Abaixo de 13.5V",
+            value = if (volt == null) "Indisponível" else if (isCharging) "Tensão a partir de 13,5 V" else "Abaixo de 13,5 V",
             unit = "",
             icon = Icons.Rounded.Power,
             valueColor = if (isCharging) AutomotiveColors.Mint else AutomotiveColors.Amber

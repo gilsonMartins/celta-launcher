@@ -110,6 +110,8 @@ fun MainScreen(
     SmartLauncherShell(
         telemetry = uiState.telemetry,
         sourceMode = uiState.sourceMode,
+        tripData = uiState.tripData,
+        fuelPrice = uiState.fuelPricePerLiter,
         activeTab = uiState.activeTab,
         onSelectTab = { tab -> viewModel.selectTab(tab) },
         onToggleMode = { viewModel.toggleSourceMode() },
@@ -143,13 +145,7 @@ fun MainScreen(
         }
     ) {
         when (uiState.activeTab) {
-            AppScreenTab.GARAGE_3D -> VehicleHubScreen(
-                telemetry = uiState.telemetry,
-                config = uiState.car3DConfig,
-                onUpdateConfig = { viewModel.updateCar3DConfig(it) },
-                onSelectPreset = { viewModel.selectCarPreset(it) },
-                onUpdateProfileNode = { index, x, y -> viewModel.updateProfileNode(index, x, y) }
-            )
+            AppScreenTab.GARAGE_3D -> VehicleInfoScreen(telemetry = uiState.telemetry)
             AppScreenTab.DIAGNOSTICS -> DiagnosticsFuelScreen(
                 telemetry = uiState.telemetry, tripData = uiState.tripData,
                 activeFaultCount = uiState.activeFaults.size,

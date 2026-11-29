@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +47,12 @@ fun AutomotiveTopBar(
         Image(
             painter = painterResource(R.drawable.smart_brand),
             contentDescription = "CarLauncher Início",
+            colorFilter = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+                0.35f, 0.35f, 0.30f, 0f, 0f,
+                0.10f, 0.80f, 0.10f, 0f, 0f,
+                0.10f, 0.80f, 0.10f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            ))),
             modifier = Modifier
                 .size(if (compact) 36.dp else 48.dp)
                 .clip(RoundedCornerShape(12.dp))

@@ -49,7 +49,7 @@ fun TripEconomyDialog(
 ) {
     AutomotiveModalDialogTemplate(
         title = "Computador de Bordo",
-        subtitle = "Cálculo em tempo real baseado no débito de injeção",
+        subtitle = "Estimativa parcial; não inclui consumo parado. Confira o preço por litro",
         icon = Icons.Default.AttachMoney,
         iconTint = AutomotiveColors.Success,
         badgeText = "TRIP A",

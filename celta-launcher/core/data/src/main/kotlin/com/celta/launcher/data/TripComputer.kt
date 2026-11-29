@@ -19,20 +19,16 @@ class TripComputer(
     private val _tripData = MutableStateFlow(
         maintenanceManager.loadSavedTripData()
             ?.takeIf { it.tripDurationSeconds > 0L || it.distanceKm > 0f }
-            ?: TripData(
-                distanceKm = 14.8f,
-                fuelConsumedLiters = 1.15f,
-                costReais = 1.15f * maintenanceManager.fuelPricePerLiter,
-                averageConsumptionKmPerL = 12.8f,
-                averageSpeedKmH = 42.0f,
-                ecoScore = 94,
-                tripDurationSeconds = 1260L
-            )
+            ?: TripData()
     )
     override val tripData: StateFlow<TripData> = _tripData.asStateFlow()
 
     override fun updateTelemetry(telemetry: VehicleTelemetry) {
         val now = clock()
+        if (telemetry.status != "ok" || !telemetry.hasFreshReading(now)) {
+            lastUpdateTs = 0L
+            return
+        }
         if (lastUpdateTs == 0L) {
             lastUpdateTs = now
             return
@@ -62,7 +58,7 @@ class TripComputer(
             val deltaLiters = if (instKmPerL > 0f) deltaKm / instKmPerL else 0f
             val newFuel = current.fuelConsumedLiters + deltaLiters
             val newCost = newFuel * maintenanceManager.fuelPricePerLiter
-            val newAvgCons = if (newFuel > 0.05f) newDistance / newFuel else 12.5f
+            val newAvgCons = if (newFuel > 0.05f) newDistance / newFuel else 0f
 
             accumulatedSpeed += speed
             totalSpeedSamples++
